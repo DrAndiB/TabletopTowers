@@ -12,14 +12,18 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
 
-// The game runs full screen and sideways (the castles face each other across the table): system bars
-// hidden (a swipe from the edge shows them briefly), the screen stays on, drawing extends into the
-// camera cutout, and the back button steps through the game's menus.
+// The game runs full screen: system bars hidden (a swipe from the edge shows them briefly), the screen
+// stays on, drawing extends into the camera cutout, and the back button steps through the game's menus.
+// The screen follows the phone unless the player picks Portrait or Landscape in the options (OrientationPlugin).
 public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(OrientationPlugin.class);
+        registerPlugin(TextSharePlugin.class);
         super.onCreate(savedInstanceState);
+        // the orientation picked in the options (auto by default, see the manifest)
+        setRequestedOrientation(OrientationPlugin.toRequested(OrientationPlugin.saved(this)));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
@@ -29,7 +33,7 @@ public class MainActivity extends BridgeActivity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         hideSystemBars();
 
-        // Back: pause during a game, one step back in the menus; on the title screen the app goes to the
+        // Back: pause during a duel, one step back in the menus; on the title screen the app goes to the
         // background (the game decides, see window.__ttBack in js/main.js).
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override

@@ -1,272 +1,548 @@
-// Boot, menus (title, who's playing, how to play, pause, results) and the main loop.
+// Boot, the menus, and the three ways to play: the Cup (three kings, one after the other), single castles (bronze, silver
+// and gold rounds) and Together (one phone, everybody shoots in turn).
 import { GameRenderer } from './render.js';
 import { Perf } from './perf.js';
+import { Stick } from './stick.js';
 import { Sound } from './audio.js';
 import { Game } from './game.js';
 import { Hud } from './hud.js';
-import { PERSONALITIES, SKILLS } from './ai.js';
-import { TEAM } from './pieces.js';
+import { CASTLES, castleById } from './castles/index.js';
+import { KINGS, kingById, faceURL } from './data/kings.js';
+import { hapticsOn, setHaptics } from './haptics.js';
+import { save, store, coinCount, offerBest, lostGoes, noteLost, cupName, cupLv, HATS } from './save.js';
+import { addGo, addError, logText, logCount, clearLog } from './log.js';
 
-const $ = (s) => document.querySelector(s);
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const params = new URLSearchParams(location.search);
-// Running inside the Android app (Capacitor): no fullscreen button or website link, and the system back
-// button drives the menus (see window.__ttBack below).
+// Running inside the Android app (Capacitor): no fullscreen button, the system back button drives the
+// menus (window.__ttBack below) and the screen orientation can be picked in the options.
 const IN_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const CAN_TOUCH = IN_APP || matchMedia('(any-pointer: coarse)').matches;
 document.documentElement.classList.toggle('in-app', IN_APP);
-const SETTINGS_KEY = 'tabletop-towers.settings.v1';
-const PERS = ['random', ...Object.keys(PERSONALITIES)];
-
-const defaults = {
-  quality: 'auto',
-  sides: [{ type: 'human', personality: 'random', skill: 'normal' }, { type: 'cpu', personality: 'random', skill: 'normal' }],
-};
-let settings = loadSettings();
-function loadSettings() {
-  try {
-    const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
-    if (s && Array.isArray(s.sides) && s.sides.length === 2) {
-      return {
-        quality: ['auto', 'low', 'medium', 'high'].includes(s.quality) ? s.quality : 'auto',
-        sides: s.sides.map((d, i) => ({
-          type: d.type === 'cpu' ? 'cpu' : 'human',
-          personality: PERS.includes(d.personality) ? d.personality : 'random',
-          skill: SKILLS[d.skill] ? d.skill : defaults.sides[i].skill,
-        })),
-      };
-    }
-  } catch (e) { /* ignore */ }
-  return JSON.parse(JSON.stringify(defaults));
-}
-function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* ignore */ } }
+document.documentElement.classList.toggle('can-touch', CAN_TOUCH);
+const TIERS = ['bronze', 'silver', 'gold'], TIER_NAME = ['Bronze', 'Silver', 'Gold'], ROUND = ['Quarter-final', 'Semi-final', 'Final'];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const seed = () => (Math.random() * 1e6) | 0;
+const S = save();
 
 // ---------- engine ----------
-const canvas = $('#game');
-const quality = params.get('quality') || settings.quality;
-const R = new GameRenderer(canvas, quality === 'auto' ? 'medium' : quality);
+let quality = params.get('quality') || S.quality;
+const R = new GameRenderer($('#game'), quality === 'auto' ? 'medium' : quality);
 if (quality === 'auto') R.setQuality(Perf.autoTier(R));
-const sound = new Sound();
-const hud = new Hud($('#hud'));
-const game = new Game(R, sound, hud);
+const stick = new Stick($('#stick')), sound = new Sound(), hud = new Hud($('#hud'), R);
+const game = new Game(R, stick, sound, hud);
 const perf = new Perf(R, { onTierChange: (q) => R.setQuality(q) });
 perf.setAuto(quality === 'auto');
-if (params.get('fps') === 'max') perf.cap = false;
+perf.cap = params.get('fps') !== 'max';
 if (params.get('debug')) perf.toggleOverlay(true);
-window.__tt = { game, R, sound, perf, settings: () => settings };
+sound.musicOn = S.music;
 
-let screen = 'title';
-let lastT = performance.now();
-let lastCfg = null;
-
-function showScreen(name) {
+let screen = 'boot', warming = false, lastT = performance.now(), run = null, busy = false;
+function show(name) {
   screen = name;
-  if (name !== 'none' && perf.shouldHint()) $('#gpu-hint').hidden = false;
-  for (const el of document.querySelectorAll('.screen')) el.classList.toggle('active', el.id === 'screen-' + name);
+  for (const el of $$('.screen')) el.classList.toggle('active', el.id === 'screen-' + name);
   document.body.dataset.screen = name;
-  if (['title', 'setup', 'howto'].includes(name)) sound.playMusic('menu', 1);
 }
 
-// ---------- who's playing ----------
-function renderSetup() {
-  const root = $('#sides');
-  root.innerHTML = '';
-  settings.sides.forEach((d, i) => {
-    const el = document.createElement('div');
-    el.className = 'side ' + (i ? 'blue' : 'red');
-    const cpu = d.type === 'cpu';
-    el.innerHTML = `<h3><span class="dot" style="background:${TEAM[i].hex}"></span>${TEAM[i].name} castle <small>${i ? 'on the right' : 'on the left'}</small></h3>
-      <div class="seg who"><button data-t="human" class="${cpu ? '' : 'on'}">Player</button><button data-t="cpu" class="${cpu ? 'on' : ''}">Computer kid</button></div>
-      <div class="cpu-opts" ${cpu ? '' : 'hidden'}>
-        <div class="opt-row"><span>Kind</span><div class="seg pers">${PERS.map((k) => `<button data-p="${k}" class="${d.personality === k ? 'on' : ''}" title="${k === 'random' ? 'A surprise' : PERSONALITIES[k].blurb}">${k === 'random' ? 'Surprise me' : PERSONALITIES[k].name}</button>`).join('')}</div></div>
-        <p class="opt-help">${d.personality === 'random' ? 'You find out who you are playing when the game starts.' : PERSONALITIES[d.personality].blurb}</p>
-        <div class="opt-row"><span>Aim</span><div class="seg skill">${Object.keys(SKILLS).map((k) => `<button data-s="${k}" class="${d.skill === k ? 'on' : ''}">${SKILLS[k].name}</button>`).join('')}</div></div>
-      </div>
-      <p class="human-help" ${cpu ? 'hidden' : ''}>Mouse, touch or keyboard. You take turns on this screen.</p>`;
-    for (const b of el.querySelectorAll('[data-t]')) b.onclick = () => { sound.click(); d.type = b.dataset.t; saveSettings(); renderSetup(); };
-    for (const b of el.querySelectorAll('[data-p]')) b.onclick = () => { sound.click(); d.personality = b.dataset.p; saveSettings(); renderSetup(); };
-    for (const b of el.querySelectorAll('[data-s]')) b.onclick = () => { sound.click(); d.skill = b.dataset.s; saveSettings(); renderSetup(); };
-    root.appendChild(el);
-  });
-  for (const b of document.querySelectorAll('[data-opt="quality"]')) b.classList.toggle('on', b.dataset.val === settings.quality);
+// ---------- who plays ----------
+const player = (id, extra = {}) => { const k = kingById(id); return { look: k.id, name: k.name, face: faceURL(k.id), hat: 'none', ...extra }; };
+const meAs = () => player(S.king, { hat: S.hat });
+// every castle has its own king; if that is the player's, a cousin looks after it
+const COUSIN = { bruno: 'snowy', flopsy: 'rosie', ginger: 'smoky', nelly: 'lilac', rex: 'spike', quack: 'swan', snowy: 'bruno', rosie: 'flopsy', smoky: 'ginger', lilac: 'nelly', spike: 'rex', swan: 'quack' };
+const HOME = { gate: 'rex', wall: 'nelly', dominoes: 'ginger', piggy: 'rosie', windmill: 'quack', shoebox: 'smoky', seesaw: 'flopsy', train: 'bruno', jelly: 'lilac', draught: 'swan', cat: 'snowy', kings: 'spike' };
+const kingOf = (id) => player(HOME[id] === S.king ? COUSIN[S.king] : HOME[id]);
+
+// ---------- home ----------
+const coin = (kind, cls = '') => `<span class="coin ${kind || 'none'} ${cls}"></span>`;
+function renderHome() {
+  $('#cup-name').textContent = cupName(S.level);
+  $('#coin-count').textContent = `${coinCount()} of ${CASTLES.length * 3} coins`;
+  $('#btn-face').style.backgroundImage = `url(${faceURL(S.king)})`;
+  $('#btn-sound').textContent = sound.muted ? '🔇' : '🔊';
+  renderHat(HATS.findIndex((h) => h.id === S.hat));
 }
-for (const b of document.querySelectorAll('[data-opt="quality"]')) {
-  b.onclick = () => {
-    sound.click();
-    settings.quality = b.dataset.val; saveSettings();
-    if (b.dataset.val === 'auto') { R.setQuality(Perf.autoTier(R)); perf.setAuto(true); } else { perf.setAuto(false); R.setQuality(b.dataset.val); }
-    renderSetup();
-  };
+let hatI = 0;
+function renderHat(i) {
+  hatI = (i + HATS.length) % HATS.length;
+  const h = HATS[hatI], open = coinCount() >= h.need;
+  $('#hat-name').innerHTML = open ? h.name : `${h.name}<br><i>at ${h.need} coin${h.need === 1 ? '' : 's'}</i>`;
+  if (game.state === 'attract') game.ev?.me?.setHat(h.id);
+  if (open && S.hat !== h.id) { S.hat = h.id; store(); }
 }
 
-function gameConfig() {
-  const pick = () => { const k = Object.keys(PERSONALITIES); return k[Math.floor(Math.random() * k.length)]; };
-  return {
-    seed: +(params.get('seed') || 0) || Math.floor(Math.random() * 1e6),
-    players: settings.sides.map((d) => ({ type: d.type, personality: d.personality === 'random' ? pick() : d.personality, skill: d.skill })),
-  };
+async function home() {
+  if (busy) return;
+  run = null;
+  hud.visible(false);
+  if (game.state !== 'attract' || game.competitors[0]?.look !== S.king) {
+    busy = true;
+    if (screen !== 'boot') { $('#boot').classList.remove('done'); show('loading'); }
+    await wait(30);
+    await game.load(CASTLES[0], [meAs(), kingOf(CASTLES[0].id)], { attract: true, lv: 1, seed: 3 });
+    await warmUp();
+    busy = false;
+    $('#boot').classList.add('done');
+  }
+  show('home'); renderHome();
+  sound.startMusic();
+}
+async function warmUp() {
+  warming = true;
+  try { await R.warmUp(); } catch (e) { console.warn('warm-up skipped', e); }
+  warming = false;
+  lastT = performance.now();
+  perf.resetWindow();
 }
 
-function startGame(cfg = gameConfig()) {
-  lastCfg = cfg;
-  // a fresh seed each time, the same people playing
-  game.start(cfg);
-  showScreen('none');
+// ---------- starting ----------
+// castles out of a bag that is refilled when it runs low, so nothing comes twice in a row
+function draw(n, list = CASTLES) {
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    let pool = list.filter((c) => !S.bag.includes(c.id) && !out.includes(c.id));
+    if (!pool.length) { S.bag = [...out]; pool = list.filter((c) => !out.includes(c.id)); }
+    const c = pool[Math.floor(Math.random() * pool.length)];
+    out.push(c.id); S.bag.push(c.id);
+  }
+  store();
+  return out;
+}
+function startCup() {
+  let castles = draw(3);
+  // the very first castle is the one that explains itself
+  if (!Object.keys(S.best).length && !coinCount() && S.level === 1) castles = ['gate', ...castles.filter((id) => id !== 'gate')].slice(0, 3);
+  run = { mode: 'cup', castles, i: 0, lv: 0, again: 1, fails: 0 };
+  cupRound();
+  loadCastle();
+}
+const cupRound = () => { run.lv = cupLv(S.level) + run.i * 0.25; };
+function startCastle(id) {
+  run = { mode: 'castle', castles: [id], i: 0, fails: 0 };
+  setTier();
+  run.fails = Math.min(6, lostGoes(id, run.tier));
+  loadCastle();
+}
+// the next round to win: bronze 0, silver 1, gold 2, and 3 for the champions
+function setTier() { run.tier = Math.min(3, S.coins[run.castles[0]] || 0); run.lv = run.tier; }
+function startParty() {
+  run = { mode: 'party', castles: draw(S.partyN, CASTLES.filter((c) => !c.alone)), i: 0, lv: 0.8, points: S.party.map(() => 0), fails: 0 };
+  loadCastle();
 }
 
-// ---------- results ----------
-const REASONS = {
-  teddy: (l) => `${l}'s teddy fell off his throne.`,
-  owngoal: (l) => `${l} knocked their own teddy off his throne!`,
-  mutiny: (l) => `${l}'s toys had enough and walked off the table.`,
-  nocrew: (l) => `${l} had nobody left to work the catapult.`,
+// ---------- a castle ----------
+const crew = () => S.party.map((p, k) => player(p.look, { easy: !!p.easy, hat: k ? 'none' : S.hat }));
+const roundName = () => (run.mode === 'cup' ? `${cupName(S.level)} · ${ROUND[run.i]}` : run.mode === 'party' ? (run.castles.length > 1 ? `Castle ${run.i + 1} of ${run.castles.length}` : 'Together') : run.tier < 3 ? `${TIER_NAME[run.tier]} round` : 'Champions\' round');
+function card(def, ready) {
+  const party = run.mode === 'party', foe = party ? null : kingOf(def.id);
+  $('#card-kicker').textContent = roundName();
+  $('#card-icon').innerHTML = `<img class="castle-pic" src="${castleURL(def.id)}" alt="">${foe ? `<img class="face" src="${foe.face}" alt="">` : ''}`;
+  $('#card-title').textContent = def.name;
+  $('#card-goal').textContent = def.goal;
+  const how = party ? [def.how[0], { g: 'tap2', text: 'Three shots each. A point for every block that falls, and <b>ten for the king</b>' }] : def.how;
+  $('#card-how').innerHTML = how.map((h) => `<div class="how"><span class="ph-g g-${h.g}"><i></i><i></i></span><span>${h.text}</span></div>`).join('');
+  $('#card-foe').textContent = foe ? `King ${foe.name} is at home${S.best[def.id] ? `. Your best: ${shots(S.best[def.id])}` : ''}` : 'Pass the phone round';
+  $('#card-foot').innerHTML = ready ? '<button class="btn big yellow" id="card-go">Go!</button>' : '<div class="dots"><i></i><i></i><i></i></div>';
+}
+const shots = (n) => `${n} shot${n === 1 ? '' : 's'}`;
+const castleURL = (id) => new URL(`../img/castles/${id}.webp`, import.meta.url).href;
+let cardReady = false;
+async function loadCastle() {
+  if (busy) return;
+  busy = true;
+  const mine = run, def = castleById(run.castles[run.i]), party = run.mode === 'party';
+  cardReady = false; run.nth = 0;
+  $('#confetti').innerHTML = '';
+  hud.visible(false); sound.stopMusic(0.5);
+  card(def, false);
+  $('#screen-card').classList.add('solid');
+  show('card');
+  await wait(60);
+  await game.load(def, party ? crew() : [meAs(), kingOf(def.id)], { lv: levelNow(), seed: seed(), easy: !party && S.easy, crash: party });
+  await warmUp();
+  busy = false;
+  if (run !== mine) { home(); return; }
+  $('#screen-card').classList.remove('solid');
+  cardReady = true;
+  card(def, true);
+}
+// after a few lost goes at the same round the king quietly eases off a little
+const levelNow = () => Math.max(-0.4, run.lv - Math.min(0.6, Math.max(0, run.fails - 1) * 0.12));
+function go() {
+  if (screen !== 'card' || !cardReady) return;
+  sound.ensure(); sound.click();
+  show('none');
+  game.start();
+  lastT = performance.now();
+}
+function again() {
+  show('none');
+  $('#confetti').innerHTML = '';
+  if (run.mode === 'castle') setTier();
+  game.retry({ lv: levelNow(), seed: seed() });
+  lastT = performance.now();
+}
+
+game.onEnd = (r) => {
+  if (r.crash) { run.last = r; logGo('done', { text: r.rows.map((x) => `${x.c.name} ${x.value}`).join(', ') }); setTimeout(() => { if (run?.last === r) partyResult(); }, 350); return; }
+  const record = r.won && !S.easy && offerBest(r.def.id, r.shots);
+  run.last = { ...r, record };
+  logGo('done', { won: r.won, text: r.won ? `in ${shots(r.shots)}` : `${r.why} after ${shots(r.shots)}`, record });
+  const now = run.last;
+  setTimeout(() => { if (run && run.last === now) showResult(); }, 250);
 };
-function showResults(over) {
-  hud.hideHud();
-  const w = TEAM[over.winner].name, l = TEAM[1 - over.winner].name;
-  $('#results-kicker').textContent = `After ${over.round} round${over.round === 1 ? '' : 's'}`;
-  $('#results-title').textContent = `${w} castle wins!`;
-  $('#results-title').style.color = TEAM[over.winner].hex;
-  $('#results-reason').textContent = (REASONS[over.reason] || REASONS.teddy)(l);
-  const P = game.players;
-  const row = (label, f) => `<tr><th>${label}</th>${P.map((p) => `<td>${f(p)}</td>`).join('')}</tr>`;
-  $('#results-stats').innerHTML = `<table><thead><tr><th></th>${P.map((p, i) => `<th style="color:${TEAM[i].hex}">${TEAM[i].name}${p.type === 'cpu' ? `<small>${PERSONALITIES[p.personality].name}</small>` : ''}</th>`).join('')}</tr></thead><tbody>
-    ${row('Shots', (p) => p.stats.shots)}${row('Blocks knocked down', (p) => p.stats.blocksKnocked)}${row('Boxes torn open', (p) => p.stats.boxesTorn)}${row('Piggy banks smashed', (p) => p.stats.piggiesSmashed)}${row('Coins earned', (p) => p.stats.earned)}${row('Toys at the end', (p) => p.toys)}</tbody></table>`;
-  showScreen('results');
-  confetti(TEAM[over.winner].hex);
+
+// a line in the game log for the go that is over, or was given up
+function logGo(end, more = {}) {
+  const k = game.track;
+  if (!k || !run) return;
+  game.track = null;
+  run.nth = (run.nth || 0) + 1;
+  const words = [...k.words].map(([w, n]) => (n > 1 ? `${n}x ${w}` : w)).join(', ');
+  addGo({
+    id: game.def.id, mode: run.mode, lv: +game.ev.ctx.lv.toFixed(2), easy: !!game.ev.ctx.easy, nth: run.nth, end,
+    sec: Math.round(game.time), pauses: k.pauses, feel: k.feel, words, jots: k.jots,
+    fps: k.frames > 30 ? Math.round((k.frames * 1000) / k.ms) : 0, slow: k.slow, q: R.qualityName, ...more,
+  });
 }
-function confetti(color) {
-  const root = $('#confetti');
-  root.innerHTML = '';
-  const cols = [color, '#ffc93c', '#fff4dc', '#2fae5a'];
+
+function buttons(list) {
+  const box = $('#res-buttons');
+  box.innerHTML = '';
+  list.forEach((b, k) => {
+    const el = document.createElement('button');
+    el.className = 'btn' + (k === 0 ? ' yellow' : '');
+    el.innerHTML = b.text;
+    el.onclick = () => { sound.click(); b.fn(); };
+    if (k === 0) el.id = 'res-main';
+    box.appendChild(el);
+  });
+}
+// what to say about a lost go: how little was missing
+function nearly(r, foe) {
+  const last = r.of > 1 ? (r.kings === 1 ? 'Only one king was left' : `${r.kings} kings were left`) : r.stage === 1 ? `King ${foe} was on his last floor` : r.stage === 2 ? `King ${foe} was one floor down` : `King ${foe} did not budge`;
+  return { title: r.stage === 1 || (r.of > 1 && r.kings === 1) ? 'So close!' : r.why === 'tower' ? 'Knocked down!' : 'Out of marbles!', line: last };
+}
+function showResult() {
+  const { def, won, record } = run.last, r = run.last, foe = kingOf(def.id), before = coinCount();
+  hud.visible(false); stick.enable(false);
+  $('#res-coin').innerHTML = ''; $('#res-list').innerHTML = '';
+  const no = won ? null : nearly(r, foe.name), left = r.lives === 3 ? ', and your tower still stands tall' : r.lives === 1 ? ', on your last drum' : '';
+  let title = won ? 'You win!' : no.title, line = won ? `${r.shots === 1 ? 'One single shot' : shots(r.shots)}${left}` : no.line;
+  $('#res-kicker').textContent = run.mode === 'castle' ? `${def.name} · ${roundName()}` : roundName();
+  if (run.mode === 'castle') {
+    if (won) {
+      run.fails = 0; noteLost(def.id, run.tier, 0);
+      if (run.tier < 3) {
+        S.coins[def.id] = run.tier + 1; store();
+        title = `${TIER_NAME[run.tier]} coin!`;
+        $('#res-coin').innerHTML = coin(TIERS[run.tier], 'huge');
+        setTimeout(() => sound.slam(true), 180);
+      } else title = 'Champion!';
+      confetti();
+    } else noteLost(def.id, run.tier, ++run.fails);
+    const tier = S.coins[def.id] || 0, next = CASTLES[(CASTLES.indexOf(def) + 1) % CASTLES.length];
+    const list = [{ text: !won ? 'Again' : tier < 3 ? `On to ${TIER_NAME[tier].toLowerCase()}` : 'Play on', fn: again }];
+    if (won) list.push({ text: `Next<small>${next.name}</small>`, fn: () => startCastle(next.id) });
+    buttons([...list, { text: 'Castles', fn: castles }]);
+  } else if (won) {
+    confetti();
+    if (run.i < 2) {
+      const next = kingOf(run.castles[run.i + 1]);
+      title = run.i ? 'Into the final!' : 'Into the semi-final!';
+      $('#res-list').innerHTML = `<div class="next"><img src="${next.face}" alt=""><span>Next: King ${next.name}<small>${castleById(run.castles[run.i + 1]).name}</small></span></div>`;
+      buttons([{ text: 'Go on', fn: () => { run.i++; run.fails = 0; cupRound(); loadCastle(); } }]);
+    } else buttons([{ text: 'The podium', fn: podium }]);
+  } else {
+    const list = [];
+    if (run.again > 0) list.push({ text: 'Second try<small>one per cup</small>', fn: () => { run.again--; run.fails++; again(); } });
+    list.push({ text: 'New cup', fn: startCup }, { text: 'Home', fn: home });
+    if (!run.again) line += `<br>Out in the ${ROUND[run.i].toLowerCase()}`;
+    buttons(list);
+  }
+  $('#res-title').textContent = title;
+  $('#res-line').innerHTML = `${line}${record ? '<br><span class="badge">Your best ever</span>' : ''}`;
+  newHat(before);
+  show('result');
+  sound.result(won ? 0 : 3, record);
+}
+// a new hat? say so on the result card, and put it on
+function newHat(before) {
+  const now = coinCount(), h = HATS.find((x) => x.need > before && x.need <= now);
+  if (!h) return;
+  $('#res-line').insertAdjacentHTML('beforeend', `<br><span class="badge" style="background:#8a55c9">New hat: ${h.name}!</span>`);
+  S.hat = h.id; store();
+  game.ev?.me?.setHat(h.id);
+}
+
+// the end of a cup: the winner and the last two kings on their drums
+async function podium() {
+  const mine = run, name = cupName(S.level), kings = [meAs(), kingOf(run.castles[2]), kingOf(run.castles[1])];
+  show('none');
+  confetti();
+  S.level++; S.wins++; store();
+  await game.ceremony(kings, `You win ${name.replace('The', 'the')}!`, 'King of the kitchen table');
+  if (run !== mine) return;
+  $('#res-kicker').textContent = name;
+  $('#res-coin').innerHTML = coin('gold', 'huge');
+  $('#res-title').textContent = 'Champion!';
+  $('#res-line').textContent = `Next: ${cupName(S.level)}, with stronger kings`;
+  $('#res-list').innerHTML = '';
+  buttons([{ text: 'Next cup', fn: startCup }, { text: 'Home', fn: home }]);
+  show('result');
+}
+
+// ---------- together ----------
+const row = (c, place, text, extra = '') => `<div class="row${place ? '' : ' me'}"><span class="p">${place + 1}</span><img src="${c.face}" alt=""><span>${c.name}</span><span>${text}</span>${extra || '<span></span>'}</div>`;
+function partyResult() {
+  const { def, rows } = run.last, last = run.i >= run.castles.length - 1;
+  hud.visible(false); stick.enable(false);
+  rows.forEach((r, k) => { run.points[k] += r.value; });
+  const all = rows.map((r, k) => ({ ...r, sum: run.points[k] })), now = [...all].sort((a, b) => b.value - a.value), sum = run.standing = [...all].sort((a, b) => b.sum - a.sum);
+  const many = run.castles.length > 1, list = many ? sum : now;
+  $('#res-coin').innerHTML = '';
+  $('#res-kicker').textContent = def.name;
+  $('#res-title').textContent = now.length > 1 && now[0].value === now[1].value ? 'A tie!' : `${now[0].c.name} wins!`;
+  $('#res-line').textContent = '';
+  $('#res-list').innerHTML = list.map((r) => row(r.c, list.findIndex((o) => (many ? o.sum === r.sum : o.value === r.value)), many ? `${r.sum}` : `${r.value} points`, many ? `<span class="pts">+${r.value}</span>` : '')).join('');
+  buttons(last ? [{ text: 'The podium', fn: partyPodium }] : [{ text: 'Next castle', fn: () => { run.i++; loadCastle(); } }]);
+  show('result');
+  sound.result(0);
+}
+async function partyPodium() {
+  const mine = run, all = run.standing, tie = all.length > 1 && all[0].sum === all[1].sum;
+  show('none'); confetti();
+  await game.ceremony(all.slice(0, 3).map((r) => r.c), tie ? 'A tie!' : `${all[0].c.name} wins!`, `${all[0].sum} points`);
+  if (run !== mine) return;
+  $('#res-kicker').textContent = 'Together'; $('#res-coin').innerHTML = coin('gold', 'huge');
+  $('#res-title').textContent = tie ? 'A tie!' : `${all[0].c.name} wins!`; $('#res-line').textContent = '';
+  $('#res-list').innerHTML = all.map((r) => row(r.c, all.findIndex((o) => o.sum === r.sum), `${r.sum} points`)).join('');
+  buttons([{ text: 'Once more', fn: startParty }, { text: 'Home', fn: home }]);
+  show('result');
+}
+function renderParty() {
+  const box = $('#party-list');
+  box.innerHTML = '';
+  S.party.forEach((p, k) => {
+    const d = document.createElement('div');
+    d.className = 'member';
+    d.innerHTML = `<button class="face-btn" style="background-image:url(${faceURL(p.look)})" aria-label="Pick a king"></button><span>${kingById(p.look).name}</span><label><input type="checkbox" ${p.easy ? 'checked' : ''}>easy</label><button class="x" aria-label="Remove" ${S.party.length < 3 ? 'style="visibility:hidden"' : ''}>✕</button>`;
+    d.querySelector('.face-btn').onclick = () => {
+      sound.click();
+      // whoever already has that king gets this one's in exchange
+      pickKing((id) => { const o = S.party.find((q) => q.look === id); if (o) o.look = p.look; p.look = id; store(); renderParty(); show('party'); }, p.look, 'party');
+    };
+    d.querySelector('input').onchange = (e) => { p.easy = e.target.checked; store(); };
+    d.querySelector('.x').onclick = () => { sound.click(); S.party.splice(k, 1); store(); renderParty(); };
+    box.appendChild(d);
+  });
+  $('#party-add').style.display = S.party.length >= 4 ? 'none' : '';
+  for (const b of $$('#party-n button')) b.classList.toggle('on', +b.dataset.n === S.partyN);
+}
+$('#party-add').onclick = () => {
+  sound.click();
+  const used = S.party.map((p) => p.look);
+  S.party.push({ look: KINGS.find((k) => !used.includes(k.id)).id, easy: false });
+  store(); renderParty();
+};
+for (const b of $$('#party-n button')) b.onclick = () => { sound.click(); S.partyN = +b.dataset.n; store(); renderParty(); };
+
+// ---------- castles, kings, options ----------
+function castles() { run = null; hud.visible(false); sound.startMusic(); renderCastles(); show('castles'); }
+function renderCastles() {
+  $('#castles-total').textContent = `${coinCount()} / ${CASTLES.length * 3}`;
+  const g = $('#castle-grid');
+  g.innerHTML = '';
+  for (const c of CASTLES) {
+    const n = S.coins[c.id] || 0, b = document.createElement('button');
+    b.className = 'castle-card' + (n >= 3 ? ' full' : '');
+    b.innerHTML = `<img class="castle-pic" src="${castleURL(c.id)}" alt="" loading="lazy"><b>${c.name}</b><span class="coins">${TIERS.map((t, k) => coin(k < n ? t : '')).join('')}</span><span class="best">${S.best[c.id] ? `best: ${shots(S.best[c.id])}` : ''}</span>`;
+    b.onclick = () => { sound.ensure(); sound.click(); startCastle(c.id); };
+    g.appendChild(b);
+  }
+}
+let kingBack = 'home';
+function pickKing(pick, now, from) {
+  kingBack = from;
+  const g = $('#king-grid');
+  g.innerHTML = '';
+  for (const k of KINGS) {
+    const b = document.createElement('button');
+    b.className = 'king' + (k.id === now ? ' on' : '');
+    b.innerHTML = `<img src="${faceURL(k.id)}" alt="">${k.name}`;
+    b.onclick = () => { sound.pick(); pick(k.id); };
+    g.appendChild(b);
+  }
+  show('kings');
+}
+function renderOptions() {
+  const now = { easy: S.easy, music: S.music, haptics: hapticsOn(), quality: S.quality, orient: S.orient };
+  for (const seg of $$('[data-opt]')) for (const b of seg.children) b.classList.toggle('on', String(now[seg.dataset.opt]) === b.dataset.v);
+  renderLog();
+}
+
+// ---------- the game log ----------
+const logDevice = () => `${IN_APP ? 'app' : 'web'} ${innerWidth}x${innerHeight} at ${devicePixelRatio.toFixed(2)}, ${R.qualityName}${S.quality === 'auto' ? ' (auto)' : ''}`;
+const theLog = () => logText({ castles: CASTLES, device: logDevice(), coins: `${coinCount()} of ${CASTLES.length * 3}`, level: S.level });
+const canSend = IN_APP || !!navigator.share;
+let sayT = 0, sure = false;
+function renderLog(said = '') {
+  const n = logCount();
+  clearTimeout(sayT); sure = false;
+  $('#log-n').textContent = said || (n ? `${n} ${n === 1 ? 'go' : 'goes'} so far. Kept on this device until you send it` : 'every go you play, kept on this device');
+  $('#log-clear').textContent = 'Clear';
+  $('#log-send').style.display = canSend ? '' : 'none';
+  for (const b of $$('#log-buttons button')) b.disabled = !n;
+  if (said) sayT = setTimeout(renderLog, 4000);
+}
+// the app's own plugin first (TextSharePlugin.java): Android's web view does not always allow the clipboard
+const native = (what, text) => window.Capacitor.nativePromise('TextShare', what, { text });
+async function copyLog() {
+  const text = theLog();
+  let ok = false;
+  if (IN_APP) try { await native('copy', text); ok = true; } catch (e) { /* the web way then */ }
+  if (!ok) try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { /* the old way then */ }
+  if (!ok) {
+    const a = document.createElement('textarea');
+    a.value = text; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select();
+    try { ok = document.execCommand('copy'); } catch (e) { /* no luck */ }
+    a.remove();
+  }
+  renderLog(ok ? 'Copied. Now paste it into a message' : 'This browser does not allow copying');
+}
+async function sendLog() {
+  const text = theLog();
+  try { if (IN_APP) await native('share', text); else await navigator.share({ title: 'Tabletop Towers log', text }); } catch (e) { if (e?.name !== 'AbortError') copyLog(); }
+}
+$('#log-copy').onclick = () => { sound.click(); copyLog(); };
+$('#log-send').onclick = () => { sound.click(); sendLog(); };
+$('#log-clear').onclick = (e) => {
+  sound.click();
+  if (sure) { clearLog(); renderLog(); return; }
+  renderLog('Tap again to delete the whole log'); sure = true; e.currentTarget.textContent = 'Sure?';
+};
+for (const seg of $$('[data-opt]')) {
+  for (const b of seg.children) {
+    b.onclick = () => {
+      sound.click();
+      const k = seg.dataset.opt, v = b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : b.dataset.v;
+      if (k === 'haptics') setHaptics(v); else { S[k] = v; store(); }
+      if (k === 'music') { sound.musicOn = v; if (v) sound.startMusic(); else sound.stopMusic(0.2); }
+      if (k === 'quality') { quality = v; if (v === 'auto') Perf.forgetTier(); R.setRenderScale(1); R.setQuality(v === 'auto' ? Perf.autoTier(R) : v); perf.setAuto(v === 'auto'); }
+      if (k === 'orient') orientation(v);
+      renderOptions();
+    };
+  }
+}
+// Android app: the screen orientation, through the app's own plugin (OrientationPlugin.java), called on
+// Capacitor's bridge directly since the game loads no Capacitor JavaScript
+function orientation(mode) {
+  if (!IN_APP) return;
+  try { window.Capacitor.nativePromise('Orientation', 'set', { mode }).catch(() => {}); } catch (e) { /* ignore */ }
+}
+orientation(S.orient);
+
+function confetti() {
+  sound.play('popper');
+  const box = $('#confetti');
+  box.innerHTML = '';
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cols = ['#d8412f', '#2f6fc4', '#3f9a4e', '#ffc93c'];
   for (let i = 0; i < 70; i++) {
-    const s = document.createElement('i');
-    s.style.left = Math.random() * 100 + '%';
-    s.style.background = cols[i % cols.length];
-    s.style.animationDelay = Math.random() * 1.6 + 's';
-    s.style.animationDuration = 2.4 + Math.random() * 2 + 's';
-    s.style.transform = `rotate(${Math.random() * 360}deg)`;
-    root.appendChild(s);
+    const el = document.createElement('i');
+    el.style.cssText = `left:${Math.random() * 100}%;background:${cols[i % 4]};animation-duration:${2 + Math.random() * 2}s;animation-delay:${Math.random() * 0.7}s;rotate:${Math.random() * 360}deg`;
+    box.appendChild(el);
   }
 }
-game.onOver = (over) => showResults(over);
 
-// ---------- pause ----------
-function togglePause(force) {
-  if (screen === 'none') { game.paused = true; showScreen('pause'); sound.stopMusic(0.2); }
-  else if (screen === 'pause' && force !== true) { game.paused = false; showScreen('none'); sound.playMusic('siege', 0.55); }
+// ---------- buttons and keys ----------
+const tap = (id, fn) => { $(id).onclick = () => { sound.ensure(); sound.click(); fn(); }; };
+tap('#btn-cup', startCup);
+tap('#btn-castles', () => { renderCastles(); show('castles'); });
+tap('#btn-party', () => { renderParty(); show('party'); });
+tap('#btn-party-go', startParty);
+tap('#btn-face', () => pickKing((id) => { S.king = id; store(); home(); }, S.king, 'home'));
+tap('#btn-options', () => { renderOptions(); show('options'); });
+tap('#hat-prev', () => renderHat(hatI - 1));
+tap('#hat-next', () => renderHat(hatI + 1));
+$('#btn-sound').onclick = () => { sound.ensure(); sound.setMuted(!sound.muted); renderHome(); };
+$('#btn-fs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
+$('#screen-card').addEventListener('click', go);
+function back() {
+  sound.click();
+  if (screen === 'kings' && kingBack === 'party') { show('party'); return; }
+  home();
 }
-function toMenu() {
-  game.paused = false;
-  game.start({ showcase: true, seed: 7, players: [{ type: 'cpu', personality: 'hoarder' }, { type: 'cpu', personality: 'warmonger' }] });
-  showScreen('title');
+for (const b of $$('[data-back]')) b.onclick = back;
+function togglePause() {
+  if (screen === 'pause') { game.pause(false); show('none'); lastT = performance.now(); } else if (screen === 'none' && game.pause(true)) show('pause');
 }
+function quit() { logGo(`left: ${game.ev?.where}`); game.paused = false; game.state = 'done'; if (run?.mode === 'castle') castles(); else home(); }
+tap('#btn-pause', togglePause);
+tap('#btn-resume', togglePause);
+tap('#btn-restart', () => {
+  // a go given up counts as lost, once it has really begun
+  if (run?.mode === 'castle' && game.time > 5) noteLost(run.castles[0], run.tier, ++run.fails);
+  logGo(`started again: ${game.ev?.where}`); game.paused = false; again();
+});
+tap('#btn-quit', quit);
 
-// ---------- buttons ----------
-$('#btn-play').onclick = () => { sound.pick(); renderSetup(); showScreen('setup'); };
-$('#btn-howto').onclick = () => { sound.click(); howtoBack = 'title'; showScreen('howto'); };
-$('#btn-setup-howto').onclick = () => { sound.click(); howtoBack = 'setup'; showScreen('howto'); };
-let howtoBack = 'title';
-$('#btn-howto-back').onclick = () => { sound.click(); if (howtoBack === 'setup') renderSetup(); showScreen(howtoBack); };
-$('#btn-setup-back').onclick = () => { sound.click(); showScreen('title'); };
-$('#btn-start').onclick = () => { sound.pick(); startGame(); };
-$('#btn-resume').onclick = () => togglePause();
-$('#btn-restart').onclick = () => { game.paused = false; startGame({ ...lastCfg, seed: Math.floor(Math.random() * 1e6) }); };
-$('#btn-quit').onclick = () => toMenu();
-$('#btn-again').onclick = () => { sound.pick(); startGame(gameConfig()); };
-$('#btn-results-menu').onclick = () => toMenu();
-$('#btn-pause').onclick = () => togglePause();
-$('#btn-hud-pause').onclick = () => togglePause();
-$('#btn-gpu-hint').onclick = () => { perf.dismissHint(); $('#gpu-hint').hidden = true; };
-function updateSoundBtn() { $('#btn-sound').textContent = sound.muted ? '🔇' : '🔊'; $('#btn-sound').setAttribute('aria-label', sound.muted ? 'Sound off' : 'Sound on'); }
-$('#btn-sound').onclick = () => { sound.setMuted(!sound.muted); updateSoundBtn(); };
-updateSoundBtn();
-function toggleFullscreen() {
-  const d = document;
-  if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
-  else { const el = d.documentElement; const req = el.requestFullscreen || el.webkitRequestFullscreen; if (req) req.call(el).catch?.(() => {}); }
-}
-$('#btn-fs').onclick = () => toggleFullscreen();
-
-// ---------- keyboard and pointer ----------
 window.addEventListener('keydown', (e) => {
-  if (e.repeat && !e.code.startsWith('Arrow')) return;
-  if (screen === 'none') {
-    if (e.code === 'Escape' || e.code === 'KeyP') { togglePause(); return; }
-    if (e.code === 'KeyF') { toggleFullscreen(); return; }
-    if (e.code === 'F3') { e.preventDefault(); perf.toggleOverlay(); return; }
-    game.keyDown(e);
-    return;
+  const k = e.code;
+  if (k === 'Escape' || k === 'KeyP') {
+    if (screen === 'none' || screen === 'pause') togglePause();
+    else if (k === 'Escape' && !busy) { if (screen === 'result' || screen === 'card') home(); else if (['castles', 'party', 'kings', 'options'].includes(screen)) back(); }
   }
-  if (e.code === 'Escape') {
-    if (screen === 'pause') togglePause();
-    else if (screen === 'setup') showScreen('title');
-    else if (screen === 'howto') $('#btn-howto-back').click();
-    return;
-  }
-  if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-    if (screen === 'title') $('#btn-play').click();
-    else if (screen === 'setup') $('#btn-start').click();
-    else if (screen === 'results') $('#btn-again').click();
-    else if (screen === 'pause') $('#btn-resume').click();
+  if (k === 'F3') { e.preventDefault(); perf.toggleOverlay(); }
+  if ((k === 'Enter' || k === 'Space') && !e.repeat) {
+    if (screen === 'card') { e.preventDefault(); go(); } else if (screen === 'result') { e.preventDefault(); $('#res-main')?.click(); }
   }
 });
-window.addEventListener('keyup', (e) => game.keyUp(e));
-window.addEventListener('blur', () => game.keys.clear());
-canvas.addEventListener('pointerdown', (e) => { if (screen !== 'none') return; canvas.setPointerCapture?.(e.pointerId); game.pointerDown(e.clientX, e.clientY); });
-canvas.addEventListener('pointermove', (e) => { if (screen === 'none') game.pointerMove(e.clientX, e.clientY); });
-canvas.addEventListener('pointerup', () => game.pointerUp());
-canvas.addEventListener('pointercancel', () => game.pointerUp());
-window.addEventListener('resize', () => { R.resize(); game.particles?.setScale(R.renderer.domElement.height * 0.9); });
-// the tab or the app goes to the background: pause a game and silence everything
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    if (screen === 'none') togglePause();
-    if (sound.ctx && sound.ctx.state === 'running') sound.ctx.suspend();
-    game.keys.clear();
-  } else if (sound.ctx) sound.ensure();
-});
-
-// Android back button (called by the app's MainActivity): pause during a game, one step back in the
-// menus. Returns 'exit' on the title screen, where the app then goes to the background.
+// Android app: the system back button. 'exit' sends the app to the background (MainActivity.java).
 window.__ttBack = () => {
-  if (screen === 'title') return 'exit';
+  if (screen === 'home') return 'exit';
   if (screen === 'none' || screen === 'pause') togglePause();
-  else if (screen === 'setup') $('#btn-setup-back').click();
-  else if (screen === 'howto') $('#btn-howto-back').click();
-  else if (screen === 'results') toMenu();
+  else if (screen === 'card' || screen === 'result') home();
+  else if (!['boot', 'loading'].includes(screen)) back();
   return 'ok';
 };
+window.addEventListener('resize', () => R.resize());
+document.addEventListener('visibilitychange', () => { sound.asleep(document.hidden); if (document.hidden && screen === 'none') togglePause(); });
 
-// ---------- the loop ----------
+// ---------- main loop ----------
 function frame(now) {
   requestAnimationFrame(frame);
-  if (!perf.frameStart(now)) return;
-  const dtMs = now - lastT;
+  if (!perf.frameStart(now) || warming) return;
+  const dtMs = now - lastT, dt = Math.min(0.1, Math.max(0, dtMs / 1000));
   lastT = now;
-  const dt = Math.min(0.05, dtMs / 1000);
+  // presses carry real timestamps: map them onto the game clock
+  game.clockOffset = now / 1000 - game.time - dt;
   game.update(dt);
-  R.render();
-  perf.frameDone(dtMs, screen === 'none' && !game.paused);
+  const live = screen === 'none' && game.state === 'running';
+  perf.frameDone(dtMs, live);
+  if (live && game.track && dtMs < 250) { const k = game.track; k.frames++; k.ms += dtMs; if (dtMs > 34) k.slow++; }
 }
+window.addEventListener('error', (e) => addError(`${e.message} ${String(e.filename || '').split('/').pop()}:${e.lineno}`));
+window.addEventListener('unhandledrejection', (e) => addError(e.reason?.message || e.reason));
 
+// ---------- boot ----------
 (async function boot() {
-  await document.fonts.ready.catch(() => {});
-  if (params.get('test')) game.cinematics = !!params.get('cine');
-  if (params.get('noevents')) game.noEvents = true;
-  if (params.get('event')) game.forceEvent = params.get('event');
-  game.start({ showcase: true, seed: 7, players: [{ type: 'cpu', personality: 'hoarder' }, { type: 'cpu', personality: 'warmonger' }] });
-  try { await R.warmUp(); } catch (e) { /* first frames compile instead */ }
+  try { await Promise.race([Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('700 16px Rubik')]), wait(1500)]); } catch (e) { /* fonts optional */ }
+  const test = params.get('test'), id = params.get('castle');
+  window.__tt = { game, R, stick, sound, perf, hud, S, CASTLES, KINGS, HATS, show, screen: () => screen, run: () => run, busy: () => busy, startCup, startCastle, startParty, castles, home, go, again, player, kingOf };
+  if (test && id) {
+    // checks and quick looks: ?test=1&castle=gate&lv=0 loads one castle and lets the script drive the clock. crash=3: Together
+    const n = +(params.get('crash') || 0), lv = +(params.get('lv') || 0);
+    run = { mode: n ? 'party' : 'castle', castles: [id], i: 0, fails: 0, tier: 0, lv, points: Array(n).fill(0) };
+    await game.load(castleById(id), n ? KINGS.slice(0, n).map((k) => player(k.id)) : [meAs(), kingOf(id)], { lv, seed: +(params.get('seed') || 11), crash: !!n });
+    await warmUp();
+    show('none');
+    game.start();
+  } else await home();
   $('#boot').classList.add('done');
-  if (params.get('autostart')) {
-    // quick starts and tests: ?autostart=1&p=human,cpu&skill=hard&seed=5
-    const types = (params.get('p') || 'human,cpu').split(',');
-    const pers = (params.get('pers') || 'hoarder,warmonger').split(',');
-    startGame({ seed: +(params.get('seed') || 5), players: types.map((t, i) => ({ type: t === 'cpu' ? 'cpu' : 'human', personality: pers[i] || 'hoarder', skill: params.get('skill') || 'normal' })) });
-  } else showScreen('title');
-  if (params.get('test')) {
-    // automated tests drive the clock themselves
-    window.__tt.step = (sec = 0) => { const info = R.renderer.info; info.reset(); game.simulate(sec); R.render(); return { ...info.render, phase: game.phase, round: game.round, turn: game.turn }; };
-    window.__tt.screen = () => screen;
-    window.__tt.show = (name) => { if (name === 'setup') renderSetup(); showScreen(name); };
-    window.__tt.ready = true;
-  } else requestAnimationFrame(frame);
-})();
+  window.__tt.step = (sec = 0) => { game.simulate(sec); R.render(); return game.time; };
+  window.__tt.ready = true;
+  if (test !== '1') requestAnimationFrame(frame);
+})().catch((err) => {
+  console.error(err);
+  window.__bootFailed(String((err && err.message) || err));
+});

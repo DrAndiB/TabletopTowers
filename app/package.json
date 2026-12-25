@@ -1,7 +1,7 @@
 {
   "name": "tabletop-towers-app",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Android app build of Tabletop Towers (Capacitor wrapper around the web game in the repository root)",
   "scripts": {
     "www": "node build-www.mjs",

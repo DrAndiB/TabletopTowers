@@ -1,5 +1,5 @@
 // WebGL renderer, lighting rig, camera helpers and the tilt-shift "miniature" post effect.
-// Ported from Tabletop Turbo (via Tabletop Trials); the camera is free (orbit/look).
+// Ported from Tabletop Turbo; the camera is free (orbit/look) instead of top-down over a table.
 import * as THREE from '../vendor/three.bundle.js';
 import { EffectComposer, RenderPass, ShaderPass, OutputPass, RoomEnvironment, UnrealBloomPass, GTAOPass } from '../vendor/three.bundle.js';
 import { setMaxAnisotropy } from './textures.js';
@@ -94,7 +94,7 @@ const TiltShiftDiskShader = {
 // and where things touch); mirror: resolution of planar reflections (0 = none)
 export const QUALITY = {
   high: { pr: 2, shadow: 4096, msaa: 4, tilt: true, tiltMode: 'two-pass', grass: 1, bloom: true, ao: true, mirror: 0.5 },
-  medium: { pr: 1.35, shadow: 2048, msaa: 4, tilt: true, tiltMode: 'one-pass', grass: 0.7, bloom: true, ao: 'half', mirror: 0 },
+  medium: { pr: 1.35, shadow: 2048, msaa: 4, tilt: true, tiltMode: 'one-pass', grass: 0.7, bloom: true, ao: 'half', mirror: 0.4 },
   low: { pr: 1, shadow: 1024, msaa: 0, tilt: false, tiltMode: 'off', grass: 0.35, bloom: false, ao: false, mirror: 0 },
 };
 
@@ -124,7 +124,7 @@ export class GameRenderer {
     this.target = new THREE.Vector3();
 
     const pm = new THREE.PMREMGenerator(r);
-    this.envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.envRT = pm.fromScene(new RoomEnvironment(), 0.04); this.envTex = this.envRT.texture;
     pm.dispose();
     this.scene.environment = this.envTex;
 
@@ -237,6 +237,12 @@ export class GameRenderer {
       this.ao.updateGtaoMaterial({ radius: 8, distanceExponent: 1.5, thickness: 5, scale: 1.25, samples: this.quality.ao === 'half' ? 8 : 12 });
       this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       this.ao.blendIntensity = this.aoCfg ?? 0.85;
+      this.ao.normalMaterial.side = THREE.DoubleSide;      // or what lies behind an open tube shades its inside
+      // glows, lights and see-through things cast no shade
+      this.ao._overrideVisibility = () => {
+        const cache = this.ao._visibilityCache;
+        this.scene.traverse((o) => { const m = o.material; if (o.visible && (o.isPoints || o.isLine || o.isSprite || o.userData.standIn || (o.isMesh && m && m.transparent && m.depthWrite === false))) { o.visible = false; cache.push(o); } });
+      };
       this.composer.addPass(this.ao);
     }
     if (this.quality.bloom) {
@@ -302,10 +308,10 @@ export class GameRenderer {
       else if (o.material.color) o.material.color.multiply(wall);
     });
     const pm = new THREE.PMREMGenerator(this.renderer);
-    const tex = pm.fromScene(env, 0.04).texture;
+    const rt = pm.fromScene(env, 0.04), tex = rt.texture;
     pm.dispose();
     env.dispose();
-    if (this.envTex) this.envTex.dispose();
+    this.envRT?.dispose(); this.envRT = rt;       // the target, not just its texture, or it stays on the graphics card
     this.envTex = tex;
     this.scene.environment = tex;
   }
@@ -330,18 +336,23 @@ export class GameRenderer {
   }
 
   // Distance needed so `width` table units fill the screen width at the target.
-  distanceForWidth(width) {
+  distanceForWidth(width, full = false) {
     const vfov = THREE.MathUtils.degToRad(this.camera.fov);
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.camera.aspect);
+    // A phone held upright: fitting the whole width would leave the athletes tiny in a tall, mostly
+    // empty frame, so the camera moves in and shows a narrower slice of the scene instead.
+    const a = this.camera.aspect;
+    if (a < 1 && !full) width *= Math.max(0.56, 0.36 + 0.64 * a);
     return width / 2 / Math.tan(hfov / 2);
   }
 
   // Camera that looks at (tx, ty, tz) from a direction given by yaw (around y, 0 = from +z) and pitch
   // (above the horizon), at the distance that makes `width` units fill the screen width.
   // The shadow frustum follows the target. `shadowSpan` (units) sets how much ground gets shadows.
-  orbit(tx, ty, tz, { yaw = 0, pitch = 0.5, width = this.viewWidth, shadowSpan = null } = {}) {
+  // `full` keeps the whole width in view even on an upright phone (for venues played from side to side).
+  orbit(tx, ty, tz, { yaw = 0, pitch = 0.5, width = this.viewWidth, shadowSpan = null, full = false } = {}) {
     this.target.set(tx, ty, tz);
-    const d = this.distanceForWidth(width);
+    const d = this.distanceForWidth(width, full);
     const cp = Math.cos(pitch);
     this.camera.position.set(tx + d * cp * Math.sin(yaw), ty + d * Math.sin(pitch), tz + d * cp * Math.cos(yaw));
     this.camera.lookAt(this.target);
@@ -433,14 +444,14 @@ const _q = new THREE.Vector4(), _plane = new THREE.Plane(), _clip = new THREE.Ve
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _n = new THREE.Vector3(0, 1, 0), _sphere = new THREE.Sphere(), _fr = new THREE.Frustum(), _pv = new THREE.Matrix4();
 class Mirror {
   // y: the surface height; strength: how much it reflects at most; blur: in texels; alpha: how far the
-  // reflection makes a see-through surface (water) opaque
-  constructor(R, mesh, { y = 0, strength = 0.45, blur = 1.5, alpha = 0 } = {}) {
+  // reflection makes a see-through surface (water) opaque; over: the mesh is an invisible sheet lying on the real surface
+  constructor(R, mesh, { y = 0, strength = 0.45, blur = 1.5, alpha = 0, over = false } = {}) {
     this.R = R; this.mesh = mesh; this.y = y;
     this.rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType });
     this.cam = new THREE.PerspectiveCamera();
     this.uniforms = {
       tMirror: { value: this.rt.texture }, mirrorMatrix: { value: new THREE.Matrix4() },
-      mirrorStrength: { value: 0 }, mirrorTexel: { value: new THREE.Vector2(0.002, 0.002) }, mirrorBlur: { value: blur }, mirrorAlpha: { value: alpha },
+      mirrorStrength: { value: 0 }, mirrorTexel: { value: new THREE.Vector2(0.002, 0.002) }, mirrorBlur: { value: blur }, mirrorAlpha: { value: over ? 1 : alpha }, mirrorOver: { value: over ? 1 : 0 },
     };
     this.strength = strength;
     const mat = mesh.material, u = this.uniforms;
@@ -450,7 +461,7 @@ class Mirror {
         .replace('#include <common>', '#include <common>\nuniform mat4 mirrorMatrix; varying vec4 vMirror; varying float vMirUp;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvMirror = mirrorMatrix * (modelMatrix * vec4(transformed, 1.0));\nvMirUp = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz).y;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D tMirror; uniform float mirrorStrength, mirrorBlur, mirrorAlpha; uniform vec2 mirrorTexel; varying vec4 vMirror; varying float vMirUp;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D tMirror; uniform float mirrorStrength, mirrorBlur, mirrorAlpha, mirrorOver; uniform vec2 mirrorTexel; varying vec4 vMirror; varying float vMirUp;')
         .replace('#include <opaque_fragment>', `{
           vec2 muv = vMirror.xy / vMirror.w, px = mirrorTexel * mirrorBlur;
           vec3 refl = texture2D(tMirror, muv).rgb * 0.36
@@ -458,7 +469,7 @@ class Mirror {
             + texture2D(tMirror, muv + vec2(0.0, px.y)).rgb + texture2D(tMirror, muv - vec2(0.0, px.y)).rgb) * 0.16;
           float NdotV = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
           float k = mirrorStrength * smoothstep(0.85, 0.98, vMirUp) * (0.3 + 0.7 * pow(1.0 - NdotV, 3.0));
-          outgoingLight = mix(outgoingLight, refl, k);
+          outgoingLight = mix(outgoingLight, refl, max(k, mirrorOver));
           diffuseColor.a = mix(diffuseColor.a, 1.0, k * mirrorAlpha);
         }
         #include <opaque_fragment>`);

@@ -1,0 +1,114 @@
+# Sound credits
+
+Recordings: Freesound previews released under CC0 1.0 (public domain dedication), and samples of the Versilian Community
+Sample Library (CC0 1.0, https://github.com/sgossner/VCSL). Credit is not required by the licence; it is given here with
+thanks. Edited (cut, looped, filtered, levelled) for Tabletop Towers.
+
+- `fx.mp3`
+  - Wooden Pieces Dropping by Stefan021 — https://freesound.org/s/883788/ (creativecommons.org/publicdomain/zero/1.0)
+  - Wooden Pieces Dropping by Stefan021 — https://freesound.org/s/883789/ (creativecommons.org/publicdomain/zero/1.0)
+  - Small_Wooden_Box_Hits.wav by gokalp_gonen — https://freesound.org/s/640602/ (creativecommons.org/publicdomain/zero/1.0)
+  - Impact: Wood 4 - Small Blocks by Sheyvan — https://freesound.org/s/475273/ (creativecommons.org/publicdomain/zero/1.0)
+  - Planks Clattering by Fission9 — https://freesound.org/s/478238/ (creativecommons.org/publicdomain/zero/1.0)
+  - Mallory_Lowe_003_jenga.wav by mjl1551 — https://freesound.org/s/620026/ (creativecommons.org/publicdomain/zero/1.0)
+  - GAMEMisc_Jenga Stones Several Falling 01_PF_365 DAYS OF SOUND by itmightgetloud — https://freesound.org/s/749304/ (creativecommons.org/publicdomain/zero/1.0)
+  - Throw-wooden-toy-blocks.wav by rzSHI — https://freesound.org/s/395677/ (creativecommons.org/publicdomain/zero/1.0)
+  - Wooden Blocks falling, close aspect, fast by rylandbrooks — https://freesound.org/s/746613/ (creativecommons.org/publicdomain/zero/1.0)
+  - Dominos Falling.m4a by CreationsByJacobFilms — https://freesound.org/s/439454/ (creativecommons.org/publicdomain/zero/1.0)
+  - Dominos OWI.wav by miekyj — https://freesound.org/s/326470/ (creativecommons.org/publicdomain/zero/1.0)
+  - wooden_utensils_b by j1987 — https://freesound.org/s/829247/ (creativecommons.org/publicdomain/zero/1.0)
+  - Ruler_Twang 8 by CAT-FOX_ALEX — https://freesound.org/s/873217/ (creativecommons.org/publicdomain/zero/1.0)
+  - ruler-flick.wav by Astounded — https://freesound.org/s/478730/ (creativecommons.org/publicdomain/zero/1.0)
+  - Wood Floor Creaking  2_13 by Joao_Janz — https://freesound.org/s/504137/ (creativecommons.org/publicdomain/zero/1.0)
+  - Stretch - Medium by NearTheAtmoshphere — https://freesound.org/s/676987/ (creativecommons.org/publicdomain/zero/1.0)
+  - Marble Impact by Ryanz-Official — https://freesound.org/s/639754/ (creativecommons.org/publicdomain/zero/1.0)
+  - Marbles_Bouncing on wooden floor 1.wav by KaleidacousticsAudio — https://freesound.org/s/628994/ (creativecommons.org/publicdomain/zero/1.0)
+  - Marble (single) rolling on wooden floor.wav by LiezelDippenaar — https://freesound.org/s/707545/ (creativecommons.org/publicdomain/zero/1.0)
+  - Pan Hit.m4a by thebeigee — https://freesound.org/s/530828/ (creativecommons.org/publicdomain/zero/1.0)
+  - Pan hit by cb9382 — https://freesound.org/s/873858/ (creativecommons.org/publicdomain/zero/1.0)
+  - pan hit7.wav by ryancacophony — https://freesound.org/s/202009/ (creativecommons.org/publicdomain/zero/1.0)
+  - pan hit2.wav by ryancacophony — https://freesound.org/s/201998/ (creativecommons.org/publicdomain/zero/1.0)
+  - Metal Clank (Hitting the Lid of the Pan) by Mish7913 — https://freesound.org/s/741357/ (creativecommons.org/publicdomain/zero/1.0)
+  - Deckel_Med_Multi_Hits.wav by Michatroschka — https://freesound.org/s/157155/ (creativecommons.org/publicdomain/zero/1.0)
+  - money5.wav by florian_reinke — https://freesound.org/s/63524/ (creativecommons.org/publicdomain/zero/1.0)
+  - Coins falling - Monedas cayendo.wav by IBarona — https://freesound.org/s/621103/ (creativecommons.org/publicdomain/zero/1.0)
+  - metal bottle cap wood floor.wav by itinerantmonk108 — https://freesound.org/s/578870/ (creativecommons.org/publicdomain/zero/1.0)
+  - Metal Bottle cap drops by alara_kanat — https://freesound.org/s/816751/ (creativecommons.org/publicdomain/zero/1.0)
+  - Desk Bell by ChrisGrundlingh — https://freesound.org/s/765637/ (creativecommons.org/publicdomain/zero/1.0)
+  - service bell ring by AlaskaRobotics — https://freesound.org/s/221515/ (creativecommons.org/publicdomain/zero/1.0)
+  - Small Drum.wav by Tairblenn — https://freesound.org/s/545515/ (creativecommons.org/publicdomain/zero/1.0)
+  - VCSL: Struck Membranophones/Snare Drum, Rope Tension/Hi
+  - VCSL: Struck Membranophones/Snare Drum, Rope Tension/Hi
+  - Drum_Hit_Small_Metal-esque.wav by LamaMakesMusic — https://freesound.org/s/403621/ (creativecommons.org/publicdomain/zero/1.0)
+  - VCSL: Struck Membranophones/Snare Drum, Rope Tension/Hi
+  - Mug Breaking.wav by m_delaparra — https://freesound.org/s/338018/ (creativecommons.org/publicdomain/zero/1.0)
+  - pottery-dish-smash-4x-samples.wav by ragamuffin — https://freesound.org/s/186363/ (creativecommons.org/publicdomain/zero/1.0)
+  - Coins_Table_Long.wav by LamaMakesMusic — https://freesound.org/s/403574/ (creativecommons.org/publicdomain/zero/1.0)
+  - foley_Cardboard Box Hit.wav by ittou — https://freesound.org/s/465450/ (creativecommons.org/publicdomain/zero/1.0)
+  - BoxDropx4.wav by deoking — https://freesound.org/s/411678/ (creativecommons.org/publicdomain/zero/1.0)
+  - Book dropped on table by Valerie-Vivegnis — https://freesound.org/s/836521/ (creativecommons.org/publicdomain/zero/1.0)
+  - slamming books on a table by digital.arts.MA — https://freesound.org/s/729104/ (creativecommons.org/publicdomain/zero/1.0)
+  - Cartoon Wobble by Breviceps — https://freesound.org/s/542195/ (creativecommons.org/publicdomain/zero/1.0)
+  - Gel Squelches.wav by mincedbeats — https://freesound.org/s/593990/ (creativecommons.org/publicdomain/zero/1.0)
+  - Chocolate Crumble and Snapping / Cutting ( Moderately thick and hard dark chocolate ).wav by Finnssound — https://freesound.org/s/660866/ (creativecommons.org/publicdomain/zero/1.0)
+  - Crisp Crunch.m4a by Yin_Yang_Jake007 — https://freesound.org/s/443469/ (creativecommons.org/publicdomain/zero/1.0)
+  - crispbread.wav by monotraum — https://freesound.org/s/257443/ (creativecommons.org/publicdomain/zero/1.0)
+  - GAMEMisc_Dice Roll On Wood_Jaku5.wav by jakubp.jp — https://freesound.org/s/558204/ (creativecommons.org/publicdomain/zero/1.0)
+  - Dice Rolling on Table by Flem0527 — https://freesound.org/s/629982/ (creativecommons.org/publicdomain/zero/1.0)
+  - VCSL: Edge-blown Aerophones/Train Whistle, Toy
+  - VCSL: Edge-blown Aerophones/Train Whistle, Toy
+  - Stuffed Animal Toy Impact by seema_grewal — https://freesound.org/s/627330/ (creativecommons.org/publicdomain/zero/1.0)
+  - Pillow Flump by trinitrotoluenedev — https://freesound.org/s/728541/ (creativecommons.org/publicdomain/zero/1.0)
+  - Soft Impact - Pillow Hit by KoimeMatsuchiya — https://freesound.org/s/872227/ (creativecommons.org/publicdomain/zero/1.0)
+  - Pillow hit.wav by bsmacbride — https://freesound.org/s/108521/ (creativecommons.org/publicdomain/zero/1.0)
+  - Pillow hit impact by jhamelatejome — https://freesound.org/s/449443/ (creativecommons.org/publicdomain/zero/1.0)
+  - Pillow Impact [WAV] by ImadeThisAcc — https://freesound.org/s/582114/ (creativecommons.org/publicdomain/zero/1.0)
+  - SQUEAK1.WAV by propthis — https://freesound.org/s/24729/ (creativecommons.org/publicdomain/zero/1.0)
+  - Squeeking dog toy,OWI.wav by JaredPaulOW — https://freesound.org/s/595075/ (creativecommons.org/publicdomain/zero/1.0)
+  - Squeaky Toy #1 by Breviceps — https://freesound.org/s/468443/ (creativecommons.org/publicdomain/zero/1.0)
+  - ANMLCat_Domestic Cat Meows 01_KVV AUDIO_FREE by KVV_Audio — https://freesound.org/s/728095/ (creativecommons.org/publicdomain/zero/1.0)
+  - cat meow by tuberatanka — https://freesound.org/s/110011/ (creativecommons.org/publicdomain/zero/1.0)
+  - cat meow short by skymary — https://freesound.org/s/412017/ (creativecommons.org/publicdomain/zero/1.0)
+  - Cat purr by druulian — https://freesound.org/s/656500/ (creativecommons.org/publicdomain/zero/1.0)
+  - Shirt Whoosh 1.wav by saturdaysoundguy — https://freesound.org/s/391448/ (creativecommons.org/publicdomain/zero/1.0)
+  - Short Whoosh, 13x by Kinoton — https://freesound.org/s/427979/ (creativecommons.org/publicdomain/zero/1.0)
+  - Balloon Pop.wav by Laumark — https://freesound.org/s/415125/ (creativecommons.org/publicdomain/zero/1.0)
+  - Balloon Pop by Lukeo135 — https://freesound.org/s/563197/ (creativecommons.org/publicdomain/zero/1.0)
+  - Balloon Popping by DigitalDominic — https://freesound.org/s/178475/ (creativecommons.org/publicdomain/zero/1.0)
+  - Funny Boing by se2001 — https://freesound.org/s/543641/ (creativecommons.org/publicdomain/zero/1.0)
+  - Popping Cork by milcahrawr — https://freesound.org/s/622150/ (creativecommons.org/publicdomain/zero/1.0)
+  - Wine cork by HenKonen — https://freesound.org/s/757257/ (creativecommons.org/publicdomain/zero/1.0)
+  - Pop sound by deraj — https://freesound.org/s/202230/ (creativecommons.org/publicdomain/zero/1.0)
+  - partypopper.flac by Streety — https://freesound.org/s/26349/ (creativecommons.org/publicdomain/zero/1.0)
+  - flipCard.wav by Splashdust — https://freesound.org/s/84322/ (creativecommons.org/publicdomain/zero/1.0)
+  - VCSL: Struck Idiophones/Woodblock
+  - VCSL: Struck Idiophones/Woodblock
+- `loops/wind.mp3`
+  - mountain wind heavy strong gusts Swiss Alps.flac by kyles — https://freesound.org/s/454092/ (creativecommons.org/publicdomain/zero/1.0)
+- `loops/rattle.mp3`
+  - Toy Train by TILE_SFX — https://freesound.org/s/850301/ (creativecommons.org/publicdomain/zero/1.0)
+  - Small_Wooden_Box_Hits.wav by gokalp_gonen — https://freesound.org/s/640602/ (creativecommons.org/publicdomain/zero/1.0)
+- `loops/sails.mp3`
+  - mountain wind heavy strong gusts Swiss Alps.flac by kyles — https://freesound.org/s/454092/ (creativecommons.org/publicdomain/zero/1.0)
+  - Blanket Movement 6 by OwlStorm — https://freesound.org/s/320144/ (creativecommons.org/publicdomain/zero/1.0)
+  - 26.07.04- Creaky Playground Swing - Rope Friction 1 by Valerie-Vivegnis — https://freesound.org/s/862995/ (creativecommons.org/publicdomain/zero/1.0)
+  - Small_Wooden_Box_Hits.wav by gokalp_gonen — https://freesound.org/s/640602/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/december.mp3`
+  - small clock in room by Yuval — https://freesound.org/s/211192/ (creativecommons.org/publicdomain/zero/1.0)
+  - old attic wind.wav by Yuval — https://freesound.org/s/187292/ (creativecommons.org/publicdomain/zero/1.0)
+  - VCSL: Struck Idiophones/Sleigh Bells
+- `amb/kitchenNight.mp3`
+  - Residential kitchen roomtone, refrigerator fridge hum.wav by SpliceSound — https://freesound.org/s/338115/ (creativecommons.org/publicdomain/zero/1.0)
+  - small clock in room by Yuval — https://freesound.org/s/211192/ (creativecommons.org/publicdomain/zero/1.0)
+- `amb/kitchen.mp3`
+  - Kitchen Ambience During Daytime .wav by Joao_Janz — https://freesound.org/s/473723/ (creativecommons.org/publicdomain/zero/1.0)
+  - Open window and birds singing in the morning.wav by Geri92 — https://freesound.org/s/608154/ (creativecommons.org/publicdomain/zero/1.0)
+  - Spoon Stirring Glass.WAV by Solar01 — https://freesound.org/s/665189/ (creativecommons.org/publicdomain/zero/1.0)
+  - Glass Knock Ding Cutlery Fork Dinner Pack.wav by ralph.whitehead — https://freesound.org/s/565723/ (creativecommons.org/publicdomain/zero/1.0)
+- `inst.mp3`
+  - VCSL: Struck Idiophones/Xylophone, Struck Idiophones/Glockenspiel, Edge-blown Aerophones/Baroque Soprano Recorder/Staccato, Struck Idiophones/Marimba
+
+# Music credits
+
+All music is original, composed for Tabletop Towers. Played by MuseScore 4 (https://musescore.org) with Muse Sounds
+(https://www.musehub.com) and its basic sound set, and with instruments of the Versilian Community Sample Library.

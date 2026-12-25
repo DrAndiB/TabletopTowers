@@ -1,16 +1,20 @@
-// Helpers for building the room: materials, instancing, contact shadows, merging. From Tabletop Turbo
-// (via Tabletop Trials), without the track and physics parts.
+// Helpers handed to event venues: materials, instancing, contact shadows, merging. Ported from
+// Tabletop Turbo without the track and physics parts.
 import * as THREE from '../vendor/three.bundle.js';
 import { RoundedBoxGeometry, BufferGeometryUtils } from '../vendor/three.bundle.js';
 import * as TX from './textures.js';
 import { rng, TAU } from './util.js';
+import { dressing } from './dressing.js';
 
 export function makeKit({ scene, quality, seed = 7 }) {
   const group = new THREE.Group();
   scene.add(group);
   const r = rng(seed);
 
+  let models = null;
   const kit = {
+    // the Blender models and what goes with them (js/dressing.js)
+    get M() { return models || (models = dressing(kit)); },
     THREE, TX, RoundedBoxGeometry, BufferGeometryUtils, group, quality, r, rng, TAU,
 
     add(obj, { cast = true, receive = true, parent = group } = {}) {
@@ -99,6 +103,7 @@ export function makeKit({ scene, quality, seed = 7 }) {
         if (o.material) {
           const ms = Array.isArray(o.material) ? o.material : [o.material];
           for (const m of ms) {
+            if (m.userData.keep) continue;   // shared by all rooms: compiling it again would take time
             for (const k of ['map', 'normalMap', 'roughnessMap', 'alphaMap', 'bumpMap', 'emissiveMap']) {
               if (m[k] && m[k] !== TX.blobShadowTexture() && !m[k].userData.shared) m[k].dispose();
             }
