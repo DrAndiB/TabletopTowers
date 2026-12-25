@@ -27,11 +27,11 @@ async def main():
         else: await pg.evaluate(f'(__tt.castles(), __tt.startCastle("{MODE.split(":")[1]}"), 0)')
         games = 0
         while games < 12:
-            await until('__tt.screen() === "card" && document.querySelector("#card-go") || __tt.screen() === "result"')
+            t1 = time.time(); await until('__tt.screen() === "card" && document.querySelector("#card-go") || __tt.screen() === "result"')
             scr = await pg.evaluate('__tt.screen()')
             if scr == 'card':
-                await pg.wait_for_timeout(400); await shot('card_' + await pg.evaluate('__tt.game.def.id')); await pg.tap('#card-go')
-            t1 = time.time(); games += 1
+                await pg.wait_for_timeout(400); await shot('card_' + await pg.evaluate('__tt.game.def.id')); await pg.tap('#card-go'); t1 = time.time()
+            games += 1
             if games == 1: await pg.wait_for_timeout(2300); await shot('play')
             await until('__tt.screen() === "result"'); await pg.wait_for_timeout(900)
             print(await pg.evaluate('__tt.game.def.id'), round(time.time() - t1, 1), 's |', await pg.evaluate('["#res-title", "#res-line", "#res-buttons"].map((s) => document.querySelector(s).innerText.replace(/\\n/g, " / ")).join(" | ")')); await shot('result')
@@ -40,7 +40,7 @@ async def main():
                 await pg.tap('#res-main'); await pg.wait_for_timeout(3000); await shot('podium'); await until('__tt.screen() === "result"'); await pg.wait_for_timeout(700); await shot('end'); break
             if main.startswith('New cup') or MODE.startswith('castle') and games >= 3: break
             await pg.tap('#res-main'); await pg.wait_for_timeout(200)
-        print(await pg.evaluate('import("/js/log.js").then((m) => m.logText({ castles: __tt.CASTLES, device: "check", coins: "", level: 1 }))'))
+        print(await pg.evaluate('import(new URL("js/log.js", document.baseURI)).then((m) => m.logText({ castles: __tt.CASTLES, device: "check", coins: "", level: 1 }))'))
         for l in logs[:20]: print(l)
         await b.close()
 sys.stdout.reconfigure(encoding='utf-8'); asyncio.run(main())
