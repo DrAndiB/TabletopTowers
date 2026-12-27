@@ -84,6 +84,8 @@ html:not(.can-touch) .touch-only, html:not(.in-app) .app-only, .in-app #btn-fs {
 .coin.silver { background: radial-gradient(circle at 35% 30%, #fff, #cfd7e0 45%, #98a5b3); }
 .coin.bronze { background: radial-gradient(circle at 35% 30%, #ffd9b5, #dc8f4f 45%, #a55f28); }
 .coin.gold::after, .coin.silver::after, .coin.bronze::after { content: ""; position: absolute; inset: 17%; border-radius: 50%; border: 1.5px dashed rgba(31, 26, 23, .45); }
+.coin.crown { border: 0; border-radius: 0; box-shadow: none; background: url("../img/crown.svg") center / contain no-repeat; }
+.coin.crown.none { background-image: url("../img/crown-none.svg"); }
 .coin.huge { width: clamp(84px, 24vmin, 128px); height: clamp(84px, 24vmin, 128px); border-width: 5px; }
 .coin.huge::after { border-width: 3px !important; }
 .king-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
@@ -91,6 +93,7 @@ html:not(.can-touch) .touch-only, html:not(.in-app) .app-only, .in-app #btn-fs {
 .king img { width: 66px; height: 66px; object-fit: cover; }
 .king.on { background: var(--yellow); }
 .opt { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 2px dashed rgba(31, 26, 23, .2); font-weight: 700; flex-wrap: wrap; }
+.opt.tall > span { flex-basis: 100%; }
 .opt small { display: block; color: var(--ink-2); font-weight: 500; }
 .member { display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px; align-items: center; background: var(--paper); border: 3px solid var(--ink); border-radius: 16px; padding: 8px 10px; margin-bottom: 9px; font: 400 18px/1.1 var(--display); }
 .member .face-btn { width: 46px; height: 46px; margin: 0; box-shadow: none; }

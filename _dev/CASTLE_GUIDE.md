@@ -27,7 +27,7 @@ const gate = {
   bag: 1,              // so many marbles more than usual
   alone: true,         // too few blocks to be fun for points: not in Together
   catapult: -1,        // his spoon stands on the left
-  dots: 0.55,          // a shorter line to aim by
+  dots: 0.75,          // a shorter line to aim by
   build(b, lv, r) {},  // lv 0 (bronze) to 3 (champions), down to -0.4 after lost goes; at([a, b, c, d], lv) picks a number
   spot(D) {},          // { h, z, x? }: where the scripted players aim
   tip(D, last) {},     // what to say after two shots that did nothing ('' for nothing)
@@ -47,8 +47,9 @@ First of all: does the trick work? `node _dev/tools/checks/tricks.mjs gate` hits
 the king stays up, or the spot is out of reach, the card promises something the castle does not do. The win rates do not show
 that: the scripted players also win with balls they bat back.
 
-`node _dev/tools/checks/bots.mjs gate 0,1,2,3 40` plays 40 goes each with a casual, a decent, a good and a "real" player (built from the first
-game log: taps well, often aims too low). Aim for
+`node _dev/tools/checks/bots.mjs gate 0,1,2,3 40` plays 40 goes each with a casual, a decent, a good and a "real" player (built from the
+first two game logs: taps very well, but is far off beyond the end of the dotted line). "by return" is the share of wins with a
+ball batted back: it should stay well below half, or tapping beats aiming. Aim for
 about 95 / 100 / 100 % at bronze, 75 / 90 / 95 at silver, 60 / 80 / 90 at gold and 50 / 70 / 85 for champions, in one to
 three shots. `node _dev/tools/checks/party.mjs gate` shows the points a shot brings in Together. Then take its picture: `python _dev/tools/pictures.py castles`.
 

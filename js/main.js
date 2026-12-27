@@ -9,7 +9,7 @@ import { Hud } from './hud.js';
 import { CASTLES, castleById } from './castles/index.js';
 import { KINGS, kingById, faceURL } from './data/kings.js';
 import { hapticsOn, setHaptics } from './haptics.js';
-import { save, store, coinCount, offerBest, lostGoes, noteLost, cupName, cupLv, HATS } from './save.js';
+import { save, store, reset, coinCount, crownCount, offerBest, lostGoes, noteLost, cupName, cupLv, HATS } from './save.js';
 import { addGo, addError, logText, logCount, clearLog } from './log.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -56,7 +56,7 @@ const kingOf = (id) => player(HOME[id] === S.king ? COUSIN[S.king] : HOME[id]);
 const coin = (kind, cls = '') => `<span class="coin ${kind || 'none'} ${cls}"></span>`;
 function renderHome() {
   $('#cup-name').textContent = cupName(S.level);
-  $('#coin-count').textContent = `${coinCount()} of ${CASTLES.length * 3} coins`;
+  $('#coin-count').textContent = coinCount() < CASTLES.length * 3 ? `${coinCount()} of ${CASTLES.length * 3} coins` : `${crownCount()} of ${CASTLES.length} crowns`;
   $('#btn-face').style.backgroundImage = `url(${faceURL(S.king)})`;
   $('#btn-sound').textContent = sound.muted ? '🔇' : '🔊';
   renderHat(HATS.findIndex((h) => h.id === S.hat));
@@ -237,11 +237,15 @@ function showResult() {
         title = `${TIER_NAME[run.tier]} coin!`;
         $('#res-coin').innerHTML = coin(TIERS[run.tier], 'huge');
         setTimeout(() => sound.slam(true), 180);
-      } else title = 'Champion!';
+      } else {
+        title = S.crown[def.id] ? 'Champion!' : 'The crown is yours!';
+        $('#res-coin').innerHTML = coin('crown', 'huge');
+        if (!S.crown[def.id]) { S.crown[def.id] = 1; store(); setTimeout(() => sound.slam(true), 180); }
+      }
       confetti();
     } else noteLost(def.id, run.tier, ++run.fails);
     const tier = S.coins[def.id] || 0, next = CASTLES[(CASTLES.indexOf(def) + 1) % CASTLES.length];
-    const list = [{ text: !won ? 'Again' : tier < 3 ? `On to ${TIER_NAME[tier].toLowerCase()}` : 'Play on', fn: again }];
+    const list = [{ text: !won ? 'Again' : tier < 3 ? `On to ${TIER_NAME[tier].toLowerCase()}` : S.crown[def.id] ? 'Play on' : 'On to the crown', fn: again }];
     if (won) list.push({ text: `Next<small>${next.name}</small>`, fn: () => startCastle(next.id) });
     buttons([...list, { text: 'Castles', fn: castles }]);
   } else if (won) {
@@ -349,13 +353,13 @@ for (const b of $$('#party-n button')) b.onclick = () => { sound.click(); S.part
 // ---------- castles, kings, options ----------
 function castles() { run = null; hud.visible(false); sound.startMusic(); renderCastles(); show('castles'); }
 function renderCastles() {
-  $('#castles-total').textContent = `${coinCount()} / ${CASTLES.length * 3}`;
+  $('#castles-total').textContent = coinCount() < CASTLES.length * 3 ? `${coinCount()} / ${CASTLES.length * 3}` : `${crownCount()} / ${CASTLES.length}`;
   const g = $('#castle-grid');
   g.innerHTML = '';
   for (const c of CASTLES) {
     const n = S.coins[c.id] || 0, b = document.createElement('button');
     b.className = 'castle-card' + (n >= 3 ? ' full' : '');
-    b.innerHTML = `<img class="castle-pic" src="${castleURL(c.id)}" alt="" loading="lazy"><b>${c.name}</b><span class="coins">${TIERS.map((t, k) => coin(k < n ? t : '')).join('')}</span><span class="best">${S.best[c.id] ? `best: ${shots(S.best[c.id])}` : ''}</span>`;
+    b.innerHTML = `<img class="castle-pic" src="${castleURL(c.id)}" alt="" loading="lazy"><b>${c.name}</b><span class="coins">${TIERS.map((t, k) => coin(k < n ? t : '')).join('')}${n >= 3 ? coin(S.crown[c.id] ? 'crown' : 'crown none') : ''}</span><span class="best">${S.best[c.id] ? `best: ${shots(S.best[c.id])}` : ''}</span>`;
     b.onclick = () => { sound.ensure(); sound.click(); startCastle(c.id); };
     g.appendChild(b);
   }
@@ -377,12 +381,30 @@ function pickKing(pick, now, from) {
 function renderOptions() {
   const now = { easy: S.easy, music: S.music, haptics: hapticsOn(), quality: S.quality, orient: S.orient };
   for (const seg of $$('[data-opt]')) for (const b of seg.children) b.classList.toggle('on', String(now[seg.dataset.opt]) === b.dataset.v);
-  renderLog();
+  renderLog(); renderReset();
+}
+
+// ---------- start afresh ----------
+let resetT = 0, sureOf = '';
+function renderReset(said = '') {
+  clearTimeout(resetT); sureOf = '';
+  $('#reset-n').textContent = said || 'only your bests, or all you have won';
+  $('#reset-buttons [data-v="best"]').textContent = 'Bests'; $('#reset-buttons [data-v="all"]').textContent = 'Everything';
+  if (said) resetT = setTimeout(renderReset, 4000);
+}
+for (const b of $$('#reset-buttons button')) {
+  b.onclick = () => {
+    sound.click();
+    const all = b.dataset.v === 'all';
+    if (sureOf === b.dataset.v) { reset(b.dataset.v); if (all) renderHat(0); renderReset(all ? 'Done, a fresh start' : 'Done, all bests are gone'); return; }
+    renderReset(all ? 'Coins, crowns, hats, cups and bests: tap again and they are gone' : 'Tap again and your bests are gone');
+    sureOf = b.dataset.v; b.textContent = 'Sure?';
+  };
 }
 
 // ---------- the game log ----------
 const logDevice = () => `${IN_APP ? 'app' : 'web'} ${innerWidth}x${innerHeight} at ${devicePixelRatio.toFixed(2)}, ${R.qualityName}${S.quality === 'auto' ? ' (auto)' : ''}`;
-const theLog = () => logText({ castles: CASTLES, device: logDevice(), coins: `${coinCount()} of ${CASTLES.length * 3}`, level: S.level });
+const theLog = () => logText({ castles: CASTLES, device: logDevice(), coins: `${coinCount()} of ${CASTLES.length * 3}, crowns ${crownCount()}`, level: S.level });
 const canSend = IN_APP || !!navigator.share;
 let sayT = 0, sure = false;
 function renderLog(said = '') {

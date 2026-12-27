@@ -4,7 +4,7 @@
 //   node bots.mjs                     a table of all castles, levels 0 to 3, three kinds of players
 //   node bots.mjs gate,wall 0,1 200   these castles, these levels, so many goes each
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { Duel, throwAt, sweet, REACH, LOW, HIGH } from '../../../js/rules/duel.js';
+import { Duel, throwAt, sweet, plan as rule, REACH, LOW, HIGH } from '../../../js/rules/duel.js';
 import { physics, STEP } from '../../../js/rules/world.js';
 import { CASTLES, castleById } from '../../../js/castles/index.js';
 import { rng, clamp } from '../../../js/util.js';
@@ -16,18 +16,20 @@ export const PLAYERS = {
   casual: { aim: 5.5, tap: [0.02, 0.09], know: 0.5, think: 3.2 },
   decent: { aim: 3.6, tap: [0.01, 0.06], know: 0.8, think: 2.6 },
   good: { aim: 2.3, tap: [0, 0.04], know: 0.95, think: 2.1 },
-  // a real player, from the first game log (27 December 2026): taps well, but often aims at the foot of the tower
-  real: { aim: 4.5, tap: [-0.005, 0.045], know: 0.65, think: 4, low: 0.35 },
+  // a real player, from the first two game logs (27 December 2026): taps very well, aims well as far as the dotted line goes,
+  // but far off beyond its end, and learns from the trace of the last shot
+  real: { aim: 4.5, tap: [0.005, 0.037], know: 0.65, think: 4, low: 0.25, blind: true },
 };
 
 export function go(castle, lv, who, seed) {
   const r = rng(seed * 31 + 7), D = new Duel({ castle, lv, seed }), P = PLAYERS[who];
   // the shorter the dotted line, the harder it is to aim; every shot from the same place teaches something
-  const blur = 1 + 0.22 * Math.max(0, lv);
+  const seen = Math.min(1.15, rule('preview', lv) * (castle.dots || 1)), blur = () => (P.blind ? clamp(1.15 / seen, 1, 3.4) * Math.pow(0.75, Math.min(3, D.shots)) : 1 + 0.22 * Math.max(0, lv));
+  let none = 0, back = false;
   let wait = P.think * (0.7 + r() * 0.6), plan = null, taps = [], n = 0;
   while (D.phase !== 'won' && D.phase !== 'lost' && D.time < 240 && ++n) {
     if (D.phase === 'aim') {
-      if (!plan) plan = { t: D.time + wait, ez: r.gauss() * P.aim * blur, eh: r.gauss() * P.aim * blur, clever: r() < P.know, low: P.low && r() < P.low };
+      if (!plan) plan = { t: D.time + wait, ez: r.gauss() * P.aim * blur(), eh: r.gauss() * P.aim * blur(), clever: r() < P.know, low: P.low && r() < P.low };
       if (D.time >= plan.t) {
         let s = plan.clever ? castle.spot(D) : { h: Math.max(4, (D.standing()[0] || D.king).p1.y - 9), z: (D.standing()[0] || D.king).p1.z };
         // spots at another depth than the aiming plane: turn them into the same line there
@@ -41,9 +43,11 @@ export function go(castle, lv, who, seed) {
       }
     }
     if (D.phase === 'in') { for (const b of D.balls) if (b.tapAt == null) b.tapAt = sweet(b) + P.tap[0] + r.gauss() * P.tap[1] * Math.sqrt(1.3 / b.T); for (const b of D.balls) if (!b.tapped && D.time >= b.tapAt) { b.tapped = true; D.tap(b.tapAt); } }
-    D.step(); D.news.length = 0;
+    D.step();
+    for (const m of D.news) { if (m.k === 'over' || (m.k === 'hit' && !m.on)) { if (D.shot.who === 'mine') none++; } if (m.k === 'won') back = D.shot.who === 'back'; }
+    D.news.length = 0;
   }
-  const out = { won: D.phase === 'won', shots: D.shots, sec: D.time, lives: D.lives, perfects: D.perfects, returns: D.returns, stage: Math.max(...D.kings.map((k) => k.stage)) };
+  const out = { none, back, won: D.phase === 'won', shots: D.shots, sec: D.time, lives: D.lives, perfects: D.perfects, returns: D.returns, stage: Math.max(...D.kings.map((k) => k.stage)) };
   D.dispose();
   return out;
 }
@@ -56,9 +60,9 @@ const med = (a) => { a.sort((x, y) => x - y); return a.length ? a[a.length >> 1]
 async function table(id, lv, N) {
   await physics();
   const c = castleById(id), row = [`${c.id} lv${lv}`.padEnd(15)];
-  for (const who of Object.keys(PLAYERS)) {
+  for (const who of (process.env.WHO || Object.keys(PLAYERS).join()).split(',')) {
     const R = Array.from({ length: N }, (_, k) => go(c, lv, who, k + 1)), W = R.filter((x) => x.won), one = W.filter((x) => x.shots === 1).length;
-    row.push(`${who} ${String(Math.round((W.length / R.length) * 100)).padStart(3)}% ${String(med(W.map((x) => x.shots))).padStart(2)}sh ${String(Math.round(med(R.map((x) => x.sec)))).padStart(3)}s ${lost(R)}`);
+    row.push(`${who} ${String(Math.round((W.length / R.length) * 100)).padStart(3)}% ${String(med(W.map((x) => x.shots))).padStart(2)}sh ${String(Math.round(med(R.map((x) => x.sec)))).padStart(3)}s ${lost(R)} nothing ${Math.round(100 * R.reduce((n, x) => n + x.none, 0) / R.reduce((n, x) => n + x.shots, 0))}% by return ${Math.round(100 * W.filter((x) => x.back).length / Math.max(1, W.length))}%`);
   }
   return row.join(' | ');
 }

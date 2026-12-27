@@ -1,14 +1,14 @@
 // What this device remembers: coins, records, the cup, the player's king and hat, the family and the options.
 const KEY = 'tabletop-towers.v2';
 const BLANK = {
-  king: null, hat: 'none', coins: {}, best: {}, level: 1, wins: 0, bag: [],
+  king: null, hat: 'none', coins: {}, crown: {}, best: {}, level: 1, wins: 0, bag: [],
   easy: false, music: true, quality: 'auto', orient: 'auto',
   party: [{ look: 'bruno', easy: false }, { look: 'flopsy', easy: true }], partyN: 3,
   lost: {}, since: 0,
 };
 // the number goes up when the old results cannot be compared any more: all records start anew then. Coins, hats and the
 // cup stay
-const SINCE = 1;
+const SINCE = 2;
 let data = null;
 export function save() {
   if (!data) {
@@ -24,6 +24,15 @@ export function save() {
 }
 export function store() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } }
 
+// start afresh: only the records ('best'), or everything that was won. The king, the family, the options and the game log stay
+export function reset(what) {
+  const d = save(), blank = JSON.parse(JSON.stringify(BLANK));
+  for (const k of what === 'best' ? ['best'] : ['best', 'coins', 'crown', 'hat', 'level', 'wins', 'bag', 'lost']) d[k] = blank[k];
+  store();
+}
+
+// a crown for every castle won in the champions' round
+export const crownCount = () => Object.keys(save().crown).length;
 export const coinCount = () => Object.values(save().coins).reduce((a, b) => a + b, 0);
 // the fewest shots a castle has fallen to. -> true when it beats the record (a first result is one too, but not to shout about)
 export function offerBest(id, shots) {

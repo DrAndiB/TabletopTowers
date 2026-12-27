@@ -94,7 +94,7 @@ export class DuelStage extends Kitchen {
     this.newCastle((this.r() * 1e6) | 0);
     this.drums.forEach((d, k) => { d.off = null; d.v = 0; d.y = k * DRUM; d.g.position.set(SEAT.x, d.y, SEAT.z); d.g.rotation.set(0, k * 0.7, 0); d.g.visible = true; });
     Object.assign(this, { myY: 3 * DRUM, myV: 0, pull: 0, side: 0, pulling: false, arm: REST, throwT: 9, gunT: 9, gunCock: 0, lastT: null, over: null, strays: [], foeJoy: 0, foeSad: 0, joy: 0, focus: null, streak: 0, bestStreak: 0,
-      turnN: 0, points: this.players.map(() => 0), who: 0, wasBat: false, toldBat: false, fuseTick: 9, lastKnock: 0, taps: 0, early: null, dropped: 0, kingFell: false, rebuild: false, result: null, sadKing: null, hitOn: null, lastShot: null, tapHint: false, spareKey: null });
+      turnN: 0, points: this.players.map(() => 0), who: 0, wasBat: false, toldBat: false, fuseTick: 9, lastKnock: 0, taps: 0, early: null, dropped: 0, kingFell: false, rebuild: false, result: null, sadKing: null, hitOn: null, lastShot: null, tapHint: false, spareKey: null, dull: 0 });
     this.trace.count = 0; this.dots.count = 0;
     for (const b of [...this.mine, ...this.his, this.loaded]) b.visible = false;
     for (const k of this.kings) k.face = null;
@@ -262,7 +262,7 @@ export class DuelStage extends Kitchen {
   }
   on_result(n) {
     const L = this.lastShot, { hud, sound } = this.ctx, side = Math.round((L?.side ?? 0) * 100);
-    if (this.hitOn) this.jot(`${n.who === 'back' ? 'return' : `shot ${this.D.shots} pull ${Math.round((L?.pull ?? 0) * 100)} side ${side}${this.D.wind ? ` wind ${Math.round(this.D.wind)}` : ''}`}: ${this.hitOn}, ${n.felled} down${this.crash ? '' : `, king at ${n.stage}`}`);
+    if (this.hitOn) this.jot(`${n.who === 'back' ? 'return' : `shot ${this.D.shots} pull ${Math.round((L?.pull ?? 0) * 100)} side ${side}${this.D.wind ? ` wind ${Math.round(this.D.wind)}` : ''}`}: ${this.hitOn}, ${n.felled} down${this.crash ? '' : `, king at ${n.stage}${this.D.kings.length > 1 ? `, ${n.left} left` : ''}`}`);
     if (L && n.who !== 'back') this.lastT = L;
     this.hitOn = null;
     if (this.crash) { this.score(n.felled); return; }

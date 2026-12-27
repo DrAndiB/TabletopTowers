@@ -8,8 +8,8 @@ closes to bat away what he sends back. After the old Atari ST classic Ballerburg
 ## Play
 - **The Cup**: three kings, one after the other, about two minutes. Win and the next cup opens, with stronger kings.
   One second try per cup.
-- **Castles**: every castle on its own. Win the bronze round to open silver, then gold, then the champions' round.
-  "Again" is back at the start within a second. Coins open hats.
+- **Castles**: every castle on its own. Win the bronze round to open silver, then gold, then the champions' round,
+  which is worth a crown. "Again" is back at the start within a second. Coins open hats.
 - **Together**: two to four players hand one phone round and shoot at the same castle in turn, three shots each: a
   point for every block that falls and ten for the king. "Easy" gives small hands a longer line to aim by.
 
@@ -35,7 +35,7 @@ costs one of your three drums.
 Touch, mouse or keys: hold space to pull, the arrows aim to the side, space bats; Escape pauses. It plays upright and
 sideways. **Game log** (in the options): the game notes every go on the device, with every shot, every tap and the
 frame rate. Nothing is uploaded. Copy or send it to whoever works on the game, and it can be tuned to how you really
-play. There is an Android app too: the same game in a Capacitor wrapper, see [`app/README.md`](app/README.md).
+play. **Reset** (also in the options) clears your bests, or everything you have won. There is an Android app too: the same game in a Capacitor wrapper, see [`app/README.md`](app/README.md).
 
 ## How it is meant to feel
 1. One thumb and one idea per castle, clear after the first try.

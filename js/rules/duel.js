@@ -35,7 +35,8 @@ export const along = (s, t, out = {}) => { out.x = s.x + s.vx * t; out.y = s.y +
 
 const PLAN = {
   fuse: [14, 11, 9, 7.5],                 // seconds to aim
-  preview: [1.15, 0.72, 0.46, 0.25],      // how much of the way the dots show (1: up to the castle)
+  low: [5, 13, 18, 20], wide: [9, 24, 32, 36],      // how far a batted ball strays from the spot below the king's feet, in cm
+  preview: [1.15, 0.82, 0.57, 0.36],      // how much of the way the dots show (1: up to the castle)
   flight: [1.55, 1.32, 1.14, 1.0],        // seconds the king's ball takes in the first round
   faster: [0.965, 0.955, 0.945, 0.93],    // times this every round
   good: [0.14, 0.12, 0.104, 0.094],      // the tap may be this much off, in seconds
@@ -152,8 +153,9 @@ export class Duel {
     return out;
   }
   // a perfect return: back at whatever holds the king up
+  // (at bronze. From silver on it flies at the castle, but no longer finds the right spot by itself: that is up to the spoon)
   sendBack() {
-    const k = this.standing()[0] || this.king, y = clamp(k.p1.y - k.size[1] / 2 - 4 - this.r() * 5, 3, 60), z = k.p1.z + (this.r() - 0.5) * 9;
+    const k = this.standing()[0] || this.king, y = clamp(k.p1.y - k.size[1] / 2 - 4 - this.r() * plan('low', this.lv), 3, 60), z = k.p1.z + (this.r() - 0.5) * plan('wide', this.lv);
     this.returns++;
     this.fire(throwAt(y, z, 0, { x: PAN.x, y: this.panY, z: PAN.z }, k.p1.x - 6, 0.42), SHOT, 'back');
     this.say('back', {});
@@ -184,7 +186,7 @@ export class Duel {
         this.say('hit', { on: o, x: s.p1.x, y: s.p1.y, z: s.p1.z, who: s.who });
         this.touched = o;
       }
-      if (o?.leg && s.fast) this.loosen(s, o);
+      if (o?.leg && s.fast && (s.who !== 'back' || this.lv < 0.5)) this.loosen(s, o);
       a?.onHit?.(b, this); b?.onHit?.(a, this);
     }
   }
@@ -260,7 +262,7 @@ export class Duel {
   after() {
     const n = this.count(), felled = Math.max(0, n - (this.before || 0));
     this.fallen = n;
-    this.say('result', { felled, stage: Math.min(...this.kings.map((k) => k.stage)), who: this.shot?.who, on: this.touched?.kind || null, batted: !!this.shot?.batted });
+    this.say('result', { felled, stage: Math.min(3, ...this.standing().map((k) => k.stage)), left: this.standing().length, who: this.shot?.who, on: this.touched?.kind || null, batted: !!this.shot?.batted });
     if (this.shot?.who === 'back' || this.crash) this.next(true); else this.next();
   }
   next(mine = false) {

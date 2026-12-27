@@ -227,7 +227,7 @@ const jelly = {
 const draught = {
   id: 'draught', name: 'The Draught', goal: 'Somebody left the window open',
   how: [{ g: 'pull', text: 'The wind pushes the ball sideways: <b>aim against it</b>' }, { g: 'tap', text: 'Tap when the ring closes to bat his ball away' }],
-  dots: 0.55,
+  dots: 0.75, bag: 1,
   build(b, lv) {
     const D = b.duel, top0 = tower(b, 0, 0, 2, { c: 1, w: 13, wide: 5, stuff: solid(lv), above: 1 });
     for (const s of [-1, 1]) for (let k = 0; k < 3; k++) b.box('matchbox', [9, 5, 6], 0, k * 5, s * 12, { color: pick([BLUE, RED, GREEN], k + (s > 0)), stuff: 'card' });
