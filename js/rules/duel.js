@@ -3,7 +3,7 @@
 // moment bats the ball away. Also the rules for Together ('crash'): everybody shoots in turn at one castle, for points.
 //
 // step() runs at 120 Hz. What happened since the last step is in `news`: [{ k: 'launch' | 'hit' | ... , ...details }].
-import { World, G, STEP, TABLE, upY } from './world.js';
+import { World, RAPIER, G, STEP, TABLE, upY } from './world.js';
 import { clamp, lerp, rng } from '../util.js';
 
 export const X0 = 125;                               // the middle of the castle
@@ -38,12 +38,16 @@ const PLAN = {
   preview: [1.15, 0.72, 0.46, 0.25],      // how much of the way the dots show (1: up to the castle)
   flight: [1.55, 1.32, 1.14, 1.0],        // seconds the king's ball takes in the first round
   faster: [0.965, 0.955, 0.945, 0.93],    // times this every round
-  good: [0.135, 0.118, 0.104, 0.094],     // the tap may be this much off, in seconds
-  perfect: [0.052, 0.045, 0.04, 0.036],
+  good: [0.14, 0.12, 0.104, 0.094],      // the tap may be this much off, in seconds
+  perfect: [0.042, 0.037, 0.032, 0.028],
   bag: [6, 4, 3, 3],                      // marbles for one duel (some castles give a few more)
 };
 export const plan = (key, lv) => at(PLAN[key], lv);
-const LATE = 0.028;                       // people tap late: the windows sit a little behind the moment
+const GRIP = { wood: 0.05, firm: 0.08, heavy: 0.13 };      // see loosen()
+// People tap when the ring touches the white one, not when it covers it: the windows sit around the middle of the two.
+// The ring shrinks with the ball's flight, so this is a share of the flight
+const TOUCH = 0.024;
+export const sweet = (b) => b.at - TOUCH * b.T;
 
 export class Duel {
   // castle: a definition from js/castles; crash: the rules for Together
@@ -110,7 +114,7 @@ export class Duel {
     if (this.phase !== 'in' || t < (this.swingFree || 0)) return;
     const b = this.balls.find((o) => !o.res);
     if (!b) return;
-    const off = t - b.at - LATE, k = this.easy ? 1.7 : 1, good = plan('good', this.lv) * k, perfect = plan('perfect', this.lv) * k;
+    const off = t - sweet(b), k = this.easy ? 1.7 : 1, good = plan('good', this.lv) * k, perfect = plan('perfect', this.lv) * k;
     this.swingFree = t + 0.3;
     this.say('swing');
     if (Math.abs(off) > good) { if (off < 0) this.say('early', { off, ball: b }); return; }
@@ -163,6 +167,7 @@ export class Duel {
     for (const f of this.ticks) f(dt, false);
     const s = this.shot;
     if (s?.free) { s.flown += dt; if (s.az) { const v = s.body.linvel(); s.body.setLinvel({ x: v.x, y: v.y, z: v.z + s.az * dt }, true); } this.batAway(s); }
+    if (s?.free) s.fast = s.body.linvel();
     this.world.step();
     this.contacts();
     this.watchKings(dt);
@@ -179,7 +184,19 @@ export class Duel {
         this.say('hit', { on: o, x: s.p1.x, y: s.p1.y, z: s.p1.z, who: s.who });
         this.touched = o;
       }
+      if (o?.leg && s.fast) this.loosen(s, o);
       a?.onHit?.(b, this); b?.onHit?.(a, this);
+    }
+  }
+  // the leg of a tower that a marble hits loses its grip, and so does the one behind it: they slide out from under the load
+  // (heavier wood holds on a little better). Without this only shots at the top would do anything, and people aim at the foot
+  loosen(s, o) {
+    if (this.time - s.hitAt > 0.12) return;
+    const v = s.fast, dx = (p) => p.p1.x - o.p1.x;
+    for (const p of this.stack) {
+      if (!p.leg || p.loose || p.fell || Math.abs(p.p1.y - o.p1.y) > 3 || Math.abs(dx(p)) > 11 || Math.abs(p.p1.z - o.p1.z - (dx(p) * v.z) / v.x) > 2.5) continue;
+      p.loose = true;
+      const c = p.body.collider(0); c.setFriction(GRIP[p.stuff] ?? 0.1); c.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
     }
   }
   // the kings bat away whatever flies straight at them, as long as they stand well
@@ -258,7 +275,7 @@ export class Duel {
   in_warn() { if (this.t > at([0.75, 0.62, 0.52, 0.45], this.lv)) this.shootBack(); }
   in_in() {
     const good = plan('good', this.lv) * (this.easy ? 1.7 : 1);
-    for (const b of this.balls) if (!b.res && this.time > b.at + LATE + good) this.resolve(b, 'miss');
+    for (const b of this.balls) if (!b.res && this.time > sweet(b) + good) this.resolve(b, 'miss');
     const last = this.balls[this.balls.length - 1];
     if (this.lives <= 0) { this.to('lost'); this.say('lost', { why: 'tower' }); return; }
     if (this.balls.every((b) => b.res) && this.time > last.t1 + (last.res === 'miss' ? 0.55 : 0.16)) {

@@ -22,6 +22,6 @@ window.AUTO = (bad = 0.5) => {
     const e = T.game.ev, D = e?.D;
     if (T.screen() !== 'none' || !D || e.phase !== 'play') return;
     if (D.phase === 'aim' && !busy && e.over == null) shoot(D, e.castle);
-    if (D.phase === 'in') { const b = D.balls.find((o) => !o.res); if (b && b !== tapped && D.time > b.at + 0.02 + b.err0 * bad) { tapped = b; T.stick.press(2, 100, 200, now()); setTimeout(() => T.stick.release(2, now()), 40); } else if (b && b.err0 == null) b.err0 = (Math.random() - 0.4) * 0.16; }
+    if (D.phase === 'in') { const b = D.balls.find((o) => !o.res); if (b && b !== tapped && D.time > b.at - 0.03 + b.err0 * bad) { tapped = b; T.stick.press(2, 100, 200, now()); setTimeout(() => T.stick.release(2, now()), 40); } else if (b && b.err0 == null) b.err0 = (Math.random() - 0.4) * 0.16; }
   }, 8);
 };

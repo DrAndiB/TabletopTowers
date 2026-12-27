@@ -6,6 +6,8 @@ would aim. Pieces of a kind that is already there need no pictures of their own.
 ## What makes a good one
 - One idea, clear from the picture on the card. If the card needs a third sentence, the castle is too clever.
 - The king is never the target (he bats away what flies at him): it is what he stands on.
+- People aim at the foot of a tower, not under the king's feet. The legs from `tower()` therefore slide out when a marble hits
+  them (`loosen` in `js/rules/duel.js`): a low shot should be worth about half a high one.
 - A hit must do something worth watching, even a poor one. A shot that changes nothing feels like a bug.
 - He comes down in one good shot, two or three ordinary ones. From silver on the same idea gets a little harder, not
   another idea.
@@ -28,6 +30,7 @@ const gate = {
   dots: 0.55,          // a shorter line to aim by
   build(b, lv, r) {},  // lv 0 (bronze) to 3 (champions), down to -0.4 after lost goes; at([a, b, c, d], lv) picks a number
   spot(D) {},          // { h, z, x? }: where the scripted players aim
+  tip(D, last) {},     // what to say after two shots that did nothing ('' for nothing)
   clear(D, throw) {},  // may they let go now? (windmill, jelly)
 };
 ```
@@ -44,7 +47,8 @@ First of all: does the trick work? `node _dev/tools/checks/tricks.mjs gate` hits
 the king stays up, or the spot is out of reach, the card promises something the castle does not do. The win rates do not show
 that: the scripted players also win with balls they bat back.
 
-`node _dev/tools/checks/bots.mjs gate 0,1,2,3 40` plays 40 goes each with a casual, a decent and a good player. Aim for
+`node _dev/tools/checks/bots.mjs gate 0,1,2,3 40` plays 40 goes each with a casual, a decent, a good and a "real" player (built from the first
+game log: taps well, often aims too low). Aim for
 about 95 / 100 / 100 % at bronze, 75 / 90 / 95 at silver, 60 / 80 / 90 at gold and 50 / 70 / 85 for champions, in one to
 three shots. `node _dev/tools/checks/party.mjs gate` shows the points a shot brings in Together. Then take its picture: `python _dev/tools/pictures.py castles`.
 

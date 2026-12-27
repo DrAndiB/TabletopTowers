@@ -5,7 +5,7 @@ import { clamp, damp, lerp } from '../util.js';
 import { ease } from '../play.js';
 import { Particles } from '../fx.js';
 import { physics, TABLE, upY, RAPIER } from '../rules/world.js';
-import { Duel, along, plan, X0, PAN, DRUM, BIG, FROM } from '../rules/duel.js';
+import { Duel, along, plan, sweet, X0, PAN, DRUM, BIG, FROM } from '../rules/duel.js';
 import { kingById } from '../data/kings.js';
 import { Kitchen } from './kitchen.js';
 import { CAT } from '../castles/index.js';
@@ -52,7 +52,7 @@ export class DuelStage extends Kitchen {
     for (const d of [this.dots, this.trace]) { d.frustumCulled = false; d.renderOrder = 4; d.castShadow = false; d.count = 0; K.group.add(d); }
     // the ring round the pan
     const flat = (r0, r1, color, opacity) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 56), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); m.renderOrder = 9; m.visible = false; K.group.add(m); return m; };
-    this.goal = flat(4.1, 4.75, WHITE, 0.95); this.rings = [flat(0.94, 1.06, GOLD, 1), flat(0.94, 1.06, GOLD, 1)];
+    this.goal = flat(4.2, 4.65, WHITE, 0.95); this.rings = [flat(0.955, 1.045, GOLD, 1), flat(0.955, 1.045, GOLD, 1)];
     this.flash = flat(0.8, 1, GOLD, 1); this.flashT = 9;
     this.fx = new Particles(K.group, 700);
     if (this.castle.id === 'draught') this.buildWind(K, M);
@@ -268,6 +268,12 @@ export class DuelStage extends Kitchen {
     if (this.crash) { this.score(n.felled); return; }
     if (this.dropped) { hud.say('Lower and lower!', 'gold', { dur: 0.9, sub: n.felled ? things(n.felled) : '' }); sound.climb(3 - this.dropped); this.dropped = 0; }
     else if (n.felled >= 4) { hud.say(NICE[(this.r() * NICE.length) | 0], 'green', { dur: 0.8, sub: things(n.felled) }); sound.hit(1, 2); } else if (n.felled) hud.say(things(n.felled), 'white', { dur: 0.7 });
+    // two shots in a row that did next to nothing: say what would
+    if (n.who !== 'back') {
+      this.dull = n.felled > 2 || n.stage < 3 && this.D.kings.length < 2 ? 0 : (this.dull || 0) + 1;
+      const tip = this.dull >= 2 && this.D.bag > 0 && (this.castle.tip ? this.castle.tip(this.D, L) : L && L.pull < 0.46 ? 'Aim higher, just below his feet' : '');
+      if (tip) { hud.say(tip, 'white', { dur: 1.6 }); this.jot('tip'); this.dull = 0; }
+    }
     this.hudRows();
   }
   on_turn() { if (!this.crash) this.beginAim(); }
@@ -277,7 +283,7 @@ export class DuelStage extends Kitchen {
   on_swing() { this.me.swing(); this.ctx.sound.whoosh(0.15); }
   on_early(n) { this.early = n.off; this.ctx.hud.say('Too early!', 'red', { dur: 0.6 }); }
   on_bat(n) {
-    const w = n.q > 1 ? (this.streak > 1 ? 'Perfect again!' : 'Perfect!') : ['Batted!', 'Got it!', 'Away with it!'][(this.r() * 3) | 0], y = this.D.panY;
+    const w = n.q > 1 ? (this.streak > 1 ? 'Perfect again!' : 'Perfect!')  : n.off < 0 ? 'A bit early' : 'A bit late', y = this.D.panY;
     this.stat.bat++; if (n.q > 1) this.stat.perfect++;
     this.hit(n.q, w, { dur: 0.7, punch: 0.06 }); this.fxs(n.q > 1 ? 'gong' : 'clang', {}, () => this.ctx.sound.block(n.q > 1));
     this.jot(`bat ${n.off >= 0 ? '+' : ''}${Math.round(n.off * 1000)} ms`); this.early = null;
@@ -484,8 +490,8 @@ export class DuelStage extends Kitchen {
     this.goal.visible = on; if (on) { this.goal.position.set(PAN.x, y, PAN.z); this.goal.quaternion.copy(cam.quaternion); this.goal.material.opacity = D.phase === 'warn' ? 0.45 : 0.95; this.goal.material.color.set(WHITE); }
     this.rings.forEach((r, i) => {
       const b = D.balls[i], live = on && D.phase === 'in' && b && !b.res && D.time >= b.t0; r.visible = !!live; if (!live) return;
-      const left = b.at - D.time, u = clamp(left / b.T, 0, 1), near = Math.abs(left + 0.028) < plan('perfect', this.ctx.lv) * (this.ctx.easy ? 1.7 : 1);
-      r.position.set(PAN.x, y, PAN.z); r.quaternion.copy(cam.quaternion); r.scale.setScalar(Math.max(1, 4.42 * (left >= 0 ? 1 + 3.1 * u : 1 + left * 1.6))); r.material.color.set(near ? 0x7be495 : left < 0 ? RED : GOLD); r.material.opacity = clamp((1 - u) * 4, 0.15, 1);
+      const left = b.at - D.time, u = clamp(left / b.T, 0, 1), near = Math.abs(D.time - sweet(b)) < plan('perfect', this.ctx.lv) * (this.ctx.easy ? 1.7 : 1);
+      r.position.set(PAN.x, y, PAN.z); r.quaternion.copy(cam.quaternion); r.scale.setScalar(Math.max(1, 4.425 * (left >= 0 ? 1 + 3.1 * u : 1 + left * 1.6))); r.material.color.set(near ? 0x7be495 : left < 0 ? RED : GOLD); r.material.opacity = clamp((1 - u) * 4, 0.15, 1);
       if (near) this.goal.material.color.set(0x7be495);
     });
     this.flashT += real; const f = this.flashT / 0.35; this.flash.visible = f < 1; if (f < 1) { this.flash.quaternion.copy(cam.quaternion); this.flash.scale.setScalar(4 + ease(f) * 12); this.flash.material.opacity = 1 - f; }

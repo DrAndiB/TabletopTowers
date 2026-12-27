@@ -11,9 +11,9 @@ const n = (P, lv) => Math.round(at(P, lv));
 const solid = (lv) => (lv >= 1.5 ? 'heavy' : lv >= 0.5 ? 'firm' : 'wood');      // the towers' wood gets heavier from round to round
 
 // a tower of upright bricks, two by two, `floors` high (8 cm each), with a plate on every floor. Returns the height of its top
-function tower(b, d, z, floors, { y = 0, w = 10, c = 0, stuff = 'wood', plate = true, wide = 4 } = {}) {
+function tower(b, d, z, floors, { y = 0, w = 10, c = 0, stuff = 'wood', plate = true, wide = 4, above = 0 } = {}) {
   for (let k = 0; k < floors; k++) {
-    for (const i of [-1, 1]) for (const j of [-1, 1]) b.box('block', [wide, 8, wide], d + i * (w / 2 - wide / 2), y, z + j * (w / 2 - wide / 2), { color: (i * j > 0) === (k % 2 === 0) ? pick(PAINT, c + k) : BEECH, stuff });
+    for (const i of [-1, 1]) for (const j of [-1, 1]) b.box('block', [wide, 8, wide], d + i * (w / 2 - wide / 2), y, z + j * (w / 2 - wide / 2), { color: (i * j > 0) === (k % 2 === 0) ? pick(PAINT, c + k) : BEECH, stuff, leg: floors - 1 - k + above });
     y += 8;
     if (plate) { b.box('block', [w, 1.6, w], d, y, z, { color: k % 2 ? OAK : BEECH }); y += 1.6; }
   }
@@ -32,7 +32,8 @@ const gate = {
     let top = 0;
     for (const s of [-1, 1]) top = tower(b, 0, s * Z, F, { c: s > 0 ? 0 : 1, stuff: solid(lv) });
     if (lv >= 0.5) tower(b, 1, 0, F, { c: 2, w: 9, stuff: solid(lv - 0.5) });
-    for (const i of [-1, 1]) b.box('block', [5, 2.4, 36], i * 2.6, top, 0, { color: i < 0 ? OAK : BEECH });
+    // with a third tower the boards meet in the middle, right under him: every one of the three towers matters
+    for (const i of [-1, 1]) for (const j of lv >= 0.5 ? [-1, 1] : [0]) b.box('block', [5, 2.4, j ? 17.9 : 36], i * 2.6, top, j * 9, { color: i < 0 ? OAK : BEECH });
     teeth(b, 0, top + 2.4, 0, 34, 10, YELLOW);
     b.king(0.6, top + 2.4, 0);
   },
@@ -61,7 +62,7 @@ const dominoes = {
     // the row starts out in front, facing the player, and comes round in a bend. The dominoes grow on the way, and the king's
     // board stands on two giant ones. Each must be thin enough for its gap to fall instead of just leaning on the next
     const N = 10, gaps = [[], [3, 4], [5, 6], [2, 6, 7]][Math.max(0, Math.min(3, Math.round(lv)))], small = at([1, 0.95, 0.88, 0.82], lv), H = 7.4, SP = 0.5 * H, bend = 1.134, c = Math.cos(bend), s = Math.sin(bend);
-    const g = [], way = [0], POST = 20, K = { d: 14, z: 8 };
+    const g = [], way = [0], POST = 20, K = { d: 18, z: 8 };
     for (let k = 0; k < N; k++) { g.push(small * Math.pow(1.6 / small, k / (N - 1))); if (k) way.push(way[k - 1] + (SP * (g[k - 1] + g[k])) / 2); }
     const L = way[N - 1], R = L / bend, off = 3 + SP * (g[N - 1] * 0.6 + (POST / H) * 0.4), d1 = K.d - off * c, z1 = K.z - off * s;
     const domino = (q, d, z, a, more) => b.box('domino', [1.2 * q, H * q, 4 * q], d, 0, z, { ry: -a, stuff: 'domino', ...more });
@@ -74,7 +75,7 @@ const dominoes = {
     const board = b.box('block', [11, 1.6, 9], K.d, POST, K.z, { ry: -bend, color: BEECH }), king = b.king(K.d, POST + 1.6, K.z);
     // books keep the balls off the two giants
     const rows = n([2, 3, 4, 5], lv), tall = at([20, 23.5, 27, 29], lv);
-    for (let k = 0; k < rows; k++) b.box('book', [3.4, tall - (k % 2) * 2.5, 9], 1, 0, 1.5 + k * 9.2, { color: pick([0xb5473a, 0x2f4f7a, 0x2f8a56, 0xe0aa38, 0x7a4fa8], k), stuff: 'heavy' });
+    for (let k = 0; k < rows; k++) b.box('book', [3.4, tall - (k % 2) * 2.5, 9], 5, 0, 1.5 + k * 9.2, { color: pick([0xb5473a, 0x2f4f7a, 0x2f8a56, 0xe0aa38, 0x7a4fa8], k), stuff: 'heavy' });
     // as long as the row is falling, everybody waits. When its last domino leans on the giants, they go over the same way
     const D = b.duel, last = row[row.length - 1], lean = ({ q1: q }) => 2 * (q.x * q.y - q.w * q.z) * c + 2 * (q.y * q.z + q.w * q.x) * s; let fell = 0, done = false;
     b.tick(() => {
@@ -87,6 +88,7 @@ const dominoes = {
       for (const o of [board, king]) o.body.setLinvel({ x: c * v, y: 0, z: s * v }, true);
     });
   },
+  tip: () => 'Hit the first domino behind the gap',
   spot(D) { const f = D.stack.filter((p) => p.first && !D.world.isDown(p)).pop(); if (f) return { h: f.p1.y + 1.5, z: f.p1.z, x: f.p1.x }; return under(D, 8); },
 };
 
@@ -108,6 +110,7 @@ const piggy = {
     pig.onHit = (o) => { if (!pig.gone && !pig.broken && o && (o.kind === 'shot' || o.kind === 'bigshot')) { pig.broken = true; D.ammo = BIG; D.bigs = 9; D.say('smash', { x: pig.p1.x, y: pig.p1.y, z: pig.p1.z }); D.later = () => D.world.remove(pig); } };
     b.tick(() => { if (D.later) { D.later(); D.later = null; } });
   },
+  tip: (D) => (D.pig.broken ? '' : 'Too thick! Hit the piggy bank'),
   spot(D) { return D.ammo !== BIG && !D.pig.broken ? { h: D.pig.p1.y, z: D.pig.p1.z } : under(D, 6); },
 };
 
@@ -179,6 +182,7 @@ const seesaw = {
     const rows = n([0, 1, 2, 3], lv);
     for (let i = 0; i < rows; i++) for (let j = 0; j < 5; j++) b.box('block', [4, 4, 7.9], -14, i * 4, -16 + j * 8, { color: pick(PAINT, i + j) });
   },
+  tip: () => 'Land it on the end that is up',
   spot(D) { const p = D.plank.p1, e = 21, q = D.plank.q1, up = 2 * (q.y * -1 * 0 + q.x * q.w); return { h: p.y + Math.abs(up) * e + 0.5, z: -e, x: X0 }; },
 };
 
@@ -225,7 +229,7 @@ const draught = {
   how: [{ g: 'pull', text: 'The wind pushes the ball sideways: <b>aim against it</b>' }, { g: 'tap', text: 'Tap when the ring closes to bat his ball away' }],
   dots: 0.55,
   build(b, lv) {
-    const D = b.duel, top0 = tower(b, 0, 0, 2, { c: 1, w: 13, wide: 5, stuff: solid(lv) });
+    const D = b.duel, top0 = tower(b, 0, 0, 2, { c: 1, w: 13, wide: 5, stuff: solid(lv), above: 1 });
     for (const s of [-1, 1]) for (let k = 0; k < 3; k++) b.box('matchbox', [9, 5, 6], 0, k * 5, s * 12, { color: pick([BLUE, RED, GREEN], k + (s > 0)), stuff: 'card' });
     const top = tower(b, 0, 0, 1, { y: top0, c: 3, w: 11, wide: 4.6, stuff: solid(lv) });
     b.king(0, top, 0);
@@ -271,6 +275,7 @@ const cat = {
       paw.swipe = t;
     });
   },
+  tip: () => 'Ring the little bell',
   spot(D) { return { h: D.bell.p1.y, z: D.bell.p1.z, x: D.bell.p1.x }; },
 };
 

@@ -5,7 +5,7 @@
 // knowing with this.jot('…'). RULES goes up by one whenever the castles, timing windows or kings change, so that goes
 // under different rules are not mixed up.
 const KEY = 'tabletop-towers.log.v1';
-export const RULES = 1;
+export const RULES = 2;
 const KEEP = 400, SHOWN = 100, JOTS = 1200;       // goes kept, goes in a copy, letters of detail per go
 
 let list = null;

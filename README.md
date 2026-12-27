@@ -68,7 +68,7 @@ python _dev/tools/serve.py 8171 .
 - "Auto" picks the picture quality and lowers it if frames drop.
 
 ## Checks
-- `node _dev/tools/checks/bots.mjs`: three scripted players at every castle and level: how often they win, in how many
+- `node _dev/tools/checks/bots.mjs`: four scripted players at every castle and level: how often they win, in how many
   shots and seconds. `node _dev/tools/checks/calm.mjs`: do all castles stand by themselves?
   `tricks.mjs`: does each castle's trick do what its card says? `party.mjs`: points per shot in Together.
 - `python _dev/tools/flow.py 412x892 out cup`: plays a whole cup in real time and takes a picture of every screen (also

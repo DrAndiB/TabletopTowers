@@ -4,17 +4,20 @@
 //   node bots.mjs                     a table of all castles, levels 0 to 3, three kinds of players
 //   node bots.mjs gate,wall 0,1 200   these castles, these levels, so many goes each
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { Duel, throwAt, REACH, LOW, HIGH } from '../../../js/rules/duel.js';
+import { Duel, throwAt, sweet, REACH, LOW, HIGH } from '../../../js/rules/duel.js';
 import { physics, STEP } from '../../../js/rules/world.js';
 import { CASTLES, castleById } from '../../../js/castles/index.js';
 import { rng, clamp } from '../../../js/util.js';
 
 // aim: how far off a shot is, in cm at the castle; tap: how late a tap is on average and how much that varies, in seconds;
+// (tap: against the moment the ring touches the white one, as in the rules)
 // know: how often the player goes for the clever spot instead of shooting at the king's feet; think: seconds before a shot
 export const PLAYERS = {
-  casual: { aim: 5.5, tap: [0.05, 0.095], know: 0.5, think: 3.2 },
-  decent: { aim: 3.6, tap: [0.035, 0.064], know: 0.8, think: 2.6 },
-  good: { aim: 2.3, tap: [0.02, 0.042], know: 0.95, think: 2.1 },
+  casual: { aim: 5.5, tap: [0.02, 0.09], know: 0.5, think: 3.2 },
+  decent: { aim: 3.6, tap: [0.01, 0.06], know: 0.8, think: 2.6 },
+  good: { aim: 2.3, tap: [0, 0.04], know: 0.95, think: 2.1 },
+  // a real player, from the first game log (27 December 2026): taps well, but often aims at the foot of the tower
+  real: { aim: 4.5, tap: [-0.005, 0.045], know: 0.65, think: 4, low: 0.35 },
 };
 
 export function go(castle, lv, who, seed) {
@@ -24,19 +27,20 @@ export function go(castle, lv, who, seed) {
   let wait = P.think * (0.7 + r() * 0.6), plan = null, taps = [], n = 0;
   while (D.phase !== 'won' && D.phase !== 'lost' && D.time < 240 && ++n) {
     if (D.phase === 'aim') {
-      if (!plan) plan = { t: D.time + wait, ez: r.gauss() * P.aim * blur, eh: r.gauss() * P.aim * blur, clever: r() < P.know };
+      if (!plan) plan = { t: D.time + wait, ez: r.gauss() * P.aim * blur, eh: r.gauss() * P.aim * blur, clever: r() < P.know, low: P.low && r() < P.low };
       if (D.time >= plan.t) {
         let s = plan.clever ? castle.spot(D) : { h: Math.max(4, (D.standing()[0] || D.king).p1.y - 9), z: (D.standing()[0] || D.king).p1.z };
         // spots at another depth than the aiming plane: turn them into the same line there
         let h = s.h, z = s.z;
         if (s.x != null) { const q = solve(s); h = q.h; z = q.z; }
         if (D.wind) z -= 0.5 * D.wind * 0.6 * (1 + r.gauss() * P.aim * 0.07);      // the wind is judged by the bend in the dots
+        if (plan.low && s.x == null) h -= 14;
         h += plan.eh; z += plan.ez;
         const pull = clamp((h - LOW) / (HIGH - LOW), 0, 1), side = clamp(z / REACH, -1, 1);
         if (!castle.clear || castle.clear(D, D.aimAt(pull, side)) || D.time > plan.t + 5 || who === 'casual' && r() < 0.004) { D.release(pull, side); plan = null; wait = P.think * (0.7 + r() * 0.6); }
       }
     }
-    if (D.phase === 'in') { for (const b of D.balls) if (b.tapAt == null) b.tapAt = b.at + P.tap[0] + r.gauss() * P.tap[1] * Math.sqrt(1.3 / b.T); for (const b of D.balls) if (!b.tapped && D.time >= b.tapAt) { b.tapped = true; D.tap(b.tapAt); } }
+    if (D.phase === 'in') { for (const b of D.balls) if (b.tapAt == null) b.tapAt = sweet(b) + P.tap[0] + r.gauss() * P.tap[1] * Math.sqrt(1.3 / b.T); for (const b of D.balls) if (!b.tapped && D.time >= b.tapAt) { b.tapped = true; D.tap(b.tapAt); } }
     D.step(); D.news.length = 0;
   }
   const out = { won: D.phase === 'won', shots: D.shots, sec: D.time, lives: D.lives, perfects: D.perfects, returns: D.returns, stage: Math.max(...D.kings.map((k) => k.stage)) };
